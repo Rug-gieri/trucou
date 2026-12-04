@@ -1,0 +1,640 @@
+(() => {
+  const RANKS = ['4', '5', '6', '7', 'Q', 'J', 'K', 'A', '2', '3'];
+  const SUITS = [
+    { symbol: '♦', name: 'Ouros', power: 0, red: true },
+    { symbol: '♠', name: 'Espadas', power: 1, red: false },
+    { symbol: '♥', name: 'Copas', power: 2, red: true },
+    { symbol: '♣', name: 'Paus', power: 3, red: false },
+  ];
+
+  const BET_STEPS = [1, 3, 6, 9, 12];
+  const BET_NAMES = { 3: 'TRUCO', 6: 'SEIS', 9: 'NOVE', 12: 'DOZE' };
+
+  const state = {
+    mode: 'bot', // 'bot' | 'online'
+    oppCardCount: 3,
+    scoreUs: 0,
+    scoreThem: 0,
+    quedasUs: 0,
+    quedasThem: 0,
+    dealer: 'them', // alternates each hand
+    turn: 'us',
+    handValue: 1,
+    pendingBet: null, // { value, by: 'us' | 'them' }
+    lastBettor: null,
+    vira: null,
+    manilhaRank: null,
+    playerHand: [],
+    botHand: [],
+    roundIndex: 0,
+    roundResults: [], // 'us' | 'them' | 'tie'
+    playedUs: null,
+    playedThem: null,
+    coverNext: false,
+    isMaoDeOnze: false,
+    isMaoDeFerro: false,
+    locked: false,
+  };
+
+  // DOM Elements
+  const elScoreUs = document.getElementById('score-us');
+  const elScoreThem = document.getElementById('score-them');
+  const elQuedasUs = document.getElementById('quedas-us');
+  const elQuedasThem = document.getElementById('quedas-them');
+  const elHandValue = document.getElementById('hand-value');
+  const elRoundDots = document.querySelectorAll('#round-dots .dot');
+  const elOppHand = document.getElementById('opponent-hand');
+  const elPlayerHand = document.getElementById('player-hand');
+  const elVira = document.getElementById('vira-card');
+  const elManilhaHint = document.getElementById('manilha-hint');
+  const elPlayedUs = document.getElementById('played-us');
+  const elPlayedThem = document.getElementById('played-them');
+  const elBanner = document.getElementById('table-banner');
+  const elLog = document.getElementById('game-log');
+  const elPlayerStatus = document.getElementById('player-status');
+  const elOppStatus = document.getElementById('opp-status');
+
+  const elActionButtons = document.getElementById('action-buttons');
+  const elResponseButtons = document.getElementById('response-buttons');
+  const btnCover = document.getElementById('btn-cover');
+  const elCoverState = document.getElementById('cover-state');
+  const btnTruco = document.getElementById('btn-truco');
+  const btnAccept = document.getElementById('btn-accept');
+  const btnRaise = document.getElementById('btn-raise');
+  const btnFold = document.getElementById('btn-fold');
+  const btnNewGame = document.getElementById('btn-new-game');
+  const btnLobby = document.getElementById('btn-lobby');
+  const btnRules = document.getElementById('btn-rules');
+  const btnCloseRules = document.getElementById('btn-close-rules');
+  const elRulesModal = document.getElementById('rules-modal');
+
+  // Lobby DOM
+  const elLobbyModal = document.getElementById('lobby-modal');
+  const btnCloseLobby = document.getElementById('btn-close-lobby');
+  const btnPlayBot = document.getElementById('btn-play-bot');
+  const btnCreateRoom = document.getElementById('btn-create-room');
+  const btnJoinRoom = document.getElementById('btn-join-room');
+  const inputRoomCode = document.getElementById('input-room-code');
+  const elLobbyWaiting = document.getElementById('lobby-waiting');
+  const inputInviteLink = document.getElementById('invite-link');
+  const btnCopyInvite = document.getElementById('btn-copy-invite');
+  const elLobbyError = document.getElementById('lobby-error');
+
+  const socket = typeof io === 'function' ? io() : null;
+
+  function log(msg) {
+    elLog.textContent = msg;
+  }
+
+  function showBanner(text, duration = 1400) {
+    elBanner.textContent = text;
+    elBanner.classList.remove('hidden');
+    if (duration > 0) {
+      setTimeout(() => elBanner.classList.add('hidden'), duration);
+    }
+  }
+
+  function buildDeck() {
+    const deck = [];
+    for (const rank of RANKS) {
+      for (const suit of SUITS) {
+        deck.push({ rank, suit });
+      }
+    }
+    for (let i = deck.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [deck[i], deck[j]] = [deck[j], deck[i]];
+    }
+    return deck;
+  }
+
+  function getCardPower(card) {
+    if (!card || card.hidden) return -1;
+    if (card.rank === state.manilhaRank) {
+      return 100 + card.suit.power;
+    }
+    return RANKS.indexOf(card.rank);
+  }
+
+  function createCardElement(card, { playable = false, faceDown = false, index = -1 } = {}) {
+    const div = document.createElement('div');
+    if (faceDown || card.hidden) {
+      div.className = 'card back';
+      div.innerHTML = '<div class="card-back-pattern"></div>';
+      return div;
+    }
+
+    const isManilha = card.rank === state.manilhaRank;
+    div.className = `card${card.suit.red ? ' red' : ''}${isManilha ? ' manilha' : ''}${playable ? ' playable' : ''}`;
+    div.innerHTML = `
+      <div class="card-corner">
+        <span>${card.rank}</span>
+        <span>${card.suit.symbol}</span>
+      </div>
+      <div class="card-center">${card.suit.symbol}</div>
+      <div class="card-corner bottom">
+        <span>${card.rank}</span>
+        <span>${card.suit.symbol}</span>
+      </div>
+    `;
+
+    if (playable) {
+      div.addEventListener('click', () => handlePlayerCardClick(index));
+    }
+    return div;
+  }
+
+  function render() {
+    elScoreUs.textContent = state.scoreUs;
+    elScoreThem.textContent = state.scoreThem;
+    elQuedasUs.textContent = state.quedasUs;
+    elQuedasThem.textContent = state.quedasThem;
+    elHandValue.textContent = state.handValue;
+
+    elRoundDots.forEach((dot, idx) => {
+      dot.className = 'dot';
+      if (state.roundResults[idx]) {
+        dot.classList.add(state.roundResults[idx]);
+      }
+    });
+
+    // Vira & Manilha
+    elVira.innerHTML = '';
+    if (state.vira) {
+      elVira.appendChild(createCardElement(state.vira));
+      elManilhaHint.textContent = `Manilha: ${state.manilhaRank}`;
+    }
+
+    // Opponent Hand
+    elOppHand.innerHTML = '';
+    const oppCount = state.mode === 'online' ? state.oppCardCount : state.botHand.length;
+    for (let i = 0; i < oppCount; i++) {
+      elOppHand.appendChild(createCardElement({}, { faceDown: true }));
+    }
+
+    // Player Hand
+    elPlayerHand.innerHTML = '';
+    const canPlay = !state.locked && state.turn === 'us' && !state.pendingBet;
+    state.playerHand.forEach((card, idx) => {
+      elPlayerHand.appendChild(
+        createCardElement(card, {
+          playable: canPlay,
+          faceDown: state.isMaoDeFerro,
+          index: idx,
+        })
+      );
+    });
+
+    // Played Cards
+    elPlayedUs.innerHTML = '';
+    if (state.playedUs) {
+      elPlayedUs.appendChild(createCardElement(state.playedUs));
+    }
+    elPlayedThem.innerHTML = '';
+    if (state.playedThem) {
+      elPlayedThem.appendChild(createCardElement(state.playedThem));
+    }
+
+    // Status pills
+    elPlayerStatus.textContent = state.turn === 'us' && !state.locked ? 'Sua vez' : '';
+    elOppStatus.textContent = state.turn === 'them' && !state.locked ? 'Pensando...' : '';
+
+    // Cover button
+    btnCover.disabled = !canPlay || state.roundIndex === 0;
+    btnCover.classList.toggle('active', state.coverNext);
+    elCoverState.textContent = state.coverNext ? 'ON' : 'OFF';
+
+    // Truco / Response buttons
+    if (state.pendingBet && state.pendingBet.by === 'them') {
+      elActionButtons.classList.add('hidden');
+      elResponseButtons.classList.remove('hidden');
+      const nextIdx = BET_STEPS.indexOf(state.pendingBet.value) + 1;
+      if (nextIdx < BET_STEPS.length) {
+        const nextVal = BET_STEPS[nextIdx];
+        btnRaise.classList.remove('hidden');
+        btnRaise.textContent = `Pedir ${BET_NAMES[nextVal]} (${nextVal})!`;
+      } else {
+        btnRaise.classList.add('hidden');
+      }
+    } else {
+      elActionButtons.classList.remove('hidden');
+      elResponseButtons.classList.add('hidden');
+      const nextIdx = BET_STEPS.indexOf(state.handValue) + 1;
+      const canBet =
+        canPlay &&
+        !state.isMaoDeOnze &&
+        !state.isMaoDeFerro &&
+        state.lastBettor !== 'us' &&
+        nextIdx < BET_STEPS.length;
+      btnTruco.disabled = !canBet;
+      if (nextIdx < BET_STEPS.length) {
+        const nextVal = BET_STEPS[nextIdx];
+        btnTruco.textContent = `${BET_NAMES[nextVal]}! (${nextVal})`;
+      } else {
+        btnTruco.textContent = 'DOZE!';
+      }
+    }
+  }
+
+  function startNewMatch() {
+    state.scoreUs = 0;
+    state.scoreThem = 0;
+    state.dealer = 'them';
+    startNewHand();
+  }
+
+  function startNewHand() {
+    if (state.scoreUs >= 12 || state.scoreThem >= 12) {
+      if (state.scoreUs >= 12) {
+        state.quedasUs += 1;
+        showBanner('VOCÊ VENCEU A QUEDA!', 2400);
+      } else {
+        state.quedasThem += 1;
+        showBanner('O BOT VENCEU A QUEDA!', 2400);
+      }
+      state.scoreUs = 0;
+      state.scoreThem = 0;
+    }
+
+    const deck = buildDeck();
+    state.playerHand = deck.splice(0, 3);
+    state.botHand = deck.splice(0, 3);
+    state.vira = deck.shift();
+    const viraIdx = RANKS.indexOf(state.vira.rank);
+    state.manilhaRank = RANKS[(viraIdx + 1) % RANKS.length];
+
+    state.dealer = state.dealer === 'us' ? 'them' : 'us';
+    state.turn = state.dealer === 'us' ? 'them' : 'us';
+    state.roundIndex = 0;
+    state.roundResults = [];
+    state.playedUs = null;
+    state.playedThem = null;
+    state.pendingBet = null;
+    state.lastBettor = null;
+    state.coverNext = false;
+    state.locked = false;
+
+    state.isMaoDeFerro = state.scoreUs === 11 && state.scoreThem === 11;
+    state.isMaoDeOnze = !state.isMaoDeFerro && (state.scoreUs === 11 || state.scoreThem === 11);
+    state.handValue = state.isMaoDeOnze || state.isMaoDeFerro ? 3 : 1;
+
+    if (state.isMaoDeFerro) {
+      showBanner('MÃO DE FERRO! Cartas cobertas!', 2000);
+      log('Mão de Ferro (11x11): ninguém vê as cartas!');
+    } else if (state.isMaoDeOnze) {
+      showBanner('MÃO DE 11! Vale 3 pontos!', 1800);
+      log('Mão de 11: a mão vale 3 pontos automaticamente.');
+    } else {
+      log('Nova mão distribuída. Boa sorte!');
+    }
+
+    render();
+    if (state.turn === 'them') {
+      scheduleBotTurn();
+    }
+  }
+
+  function handlePlayerCardClick(index) {
+    if (state.locked || state.turn !== 'us' || state.pendingBet) return;
+    if (state.mode === 'online') {
+      socket.emit('play_card', { index, cover: state.coverNext });
+      state.coverNext = false;
+      return;
+    }
+    const card = state.playerHand.splice(index, 1)[0];
+    if (state.coverNext && state.roundIndex > 0) {
+      card.hidden = true;
+    }
+    state.coverNext = false;
+    state.playedUs = card;
+    log(`Você jogou ${card.hidden ? 'uma carta coberta' : `${card.rank}${card.suit.symbol}`}.`);
+    advanceTurn();
+  }
+
+  function scheduleBotTurn() {
+    setTimeout(() => {
+      if (state.locked || state.turn !== 'them') return;
+      botDecideAndPlay();
+    }, 750);
+  }
+
+  function botDecideAndPlay() {
+    // Consider calling Truco
+    const nextIdx = BET_STEPS.indexOf(state.handValue) + 1;
+    const canBotBet =
+      !state.isMaoDeOnze &&
+      !state.isMaoDeFerro &&
+      state.lastBettor !== 'them' &&
+      nextIdx < BET_STEPS.length;
+
+    const maxPower = Math.max(...state.botHand.map(getCardPower));
+    if (canBotBet && !state.playedThem && ((maxPower >= 100 && Math.random() < 0.45) || Math.random() < 0.12)) {
+      const betVal = BET_STEPS[nextIdx];
+      state.pendingBet = { value: betVal, by: 'them' };
+      state.lastBettor = 'them';
+      showBanner(`BOT PEDIU ${BET_NAMES[betVal]}!`, 1500);
+      log(`O Bot pediu ${BET_NAMES[betVal]} (${betVal} pontos). Você aceita?`);
+      render();
+      return;
+    }
+
+    // Pick card to play
+    let chosenIdx = 0;
+    if (state.playedUs && !state.playedUs.hidden) {
+      const targetPower = getCardPower(state.playedUs);
+      let bestWinIdx = -1;
+      let bestWinPower = Infinity;
+      let weakestIdx = 0;
+      state.botHand.forEach((c, idx) => {
+        const p = getCardPower(c);
+        if (p > targetPower && p < bestWinPower) {
+          bestWinPower = p;
+          bestWinIdx = idx;
+        }
+        if (p < getCardPower(state.botHand[weakestIdx])) {
+          weakestIdx = idx;
+        }
+      });
+      chosenIdx = bestWinIdx !== -1 ? bestWinIdx : weakestIdx;
+    } else {
+      // Lead with medium-strong card
+      chosenIdx = state.botHand.reduce(
+        (best, c, idx, arr) => (getCardPower(c) > getCardPower(arr[best]) ? idx : best),
+        0
+      );
+    }
+
+    const card = state.botHand.splice(chosenIdx, 1)[0];
+    state.playedThem = card;
+    log(`Bot jogou ${card.rank}${card.suit.symbol}.`);
+    advanceTurn();
+  }
+
+  function advanceTurn() {
+    if (state.playedUs && state.playedThem) {
+      state.locked = true;
+      render();
+      setTimeout(resolveRound, 900);
+    } else {
+      state.turn = state.turn === 'us' ? 'them' : 'us';
+      render();
+      if (state.turn === 'them') {
+        scheduleBotTurn();
+      }
+    }
+  }
+
+  function resolveRound() {
+    const pUs = getCardPower(state.playedUs);
+    const pThem = getCardPower(state.playedThem);
+
+    let winner = 'tie';
+    if (pUs > pThem) winner = 'us';
+    else if (pThem > pUs) winner = 'them';
+
+    state.roundResults.push(winner);
+    state.playedUs = null;
+    state.playedThem = null;
+
+    if (winner === 'us') log('Você venceu esta rodada!');
+    else if (winner === 'them') log('O Bot venceu esta rodada!');
+    else log('Rodada empatada (cangou)!');
+
+    const handWinner = checkHandWinner();
+    if (handWinner) {
+      finishHand(handWinner);
+      return;
+    }
+
+    state.roundIndex += 1;
+    if (winner !== 'tie') {
+      state.turn = winner;
+    } else {
+      state.turn = state.dealer === 'us' ? 'them' : 'us';
+    }
+    state.locked = false;
+    render();
+    if (state.turn === 'them') {
+      scheduleBotTurn();
+    }
+  }
+
+  function checkHandWinner() {
+    const r = state.roundResults;
+    const usWins = r.filter((x) => x === 'us').length;
+    const themWins = r.filter((x) => x === 'them').length;
+
+    if (usWins === 2) return 'us';
+    if (themWins === 2) return 'them';
+
+    // Tie rules in Truco Paulista
+    if (r.length === 2) {
+      if (r[0] === 'tie' && r[1] !== 'tie') return r[1];
+      if (r[0] !== 'tie' && r[1] === 'tie') return r[0];
+    }
+    if (r.length === 3) {
+      if (r[2] !== 'tie') return r[2];
+      if (r[0] !== 'tie') return r[0];
+      return state.dealer === 'us' ? 'them' : 'us';
+    }
+    return null;
+  }
+
+  function finishHand(winner) {
+    state.locked = true;
+    if (winner === 'us') {
+      state.scoreUs += state.handValue;
+      showBanner(`VOCÊ GANHOU +${state.handValue}!`, 1600);
+      log(`Você ganhou a mão e marcou ${state.handValue} ponto(s)!`);
+    } else {
+      state.scoreThem += state.handValue;
+      showBanner(`BOT GANHOU +${state.handValue}!`, 1600);
+      log(`O Bot ganhou a mão e marcou ${state.handValue} ponto(s)!`);
+    }
+    render();
+    setTimeout(startNewHand, 1800);
+  }
+
+  // Betting Handlers
+  btnTruco.addEventListener('click', () => {
+    if (state.mode === 'online') {
+      socket.emit('call_truco');
+      return;
+    }
+    const nextIdx = BET_STEPS.indexOf(state.handValue) + 1;
+    if (nextIdx >= BET_STEPS.length) return;
+    const betVal = BET_STEPS[nextIdx];
+    state.pendingBet = { value: betVal, by: 'us' };
+    state.lastBettor = 'us';
+    showBanner(`VOCÊ PEDIU ${BET_NAMES[betVal]}!`, 1200);
+    log(`Você pediu ${BET_NAMES[betVal]}! Aguardando resposta do Bot...`);
+    render();
+
+    setTimeout(() => {
+      const avgPower =
+        state.botHand.reduce((sum, c) => sum + getCardPower(c), 0) / Math.max(1, state.botHand.length);
+      const accepts = avgPower >= 7 || Math.random() < 0.45;
+      if (accepts) {
+        state.handValue = betVal;
+        state.pendingBet = null;
+        showBanner('BOT ACEITOU!', 1200);
+        log(`O Bot aceitou! A mão agora vale ${state.handValue} pontos.`);
+        render();
+      } else {
+        state.pendingBet = null;
+        showBanner('BOT CORREU!', 1400);
+        finishHand('us');
+      }
+    }, 900);
+  });
+
+  btnAccept.addEventListener('click', () => {
+    if (state.mode === 'online') {
+      socket.emit('respond_truco', { action: 'accept' });
+      return;
+    }
+    if (!state.pendingBet) return;
+    state.handValue = state.pendingBet.value;
+    state.pendingBet = null;
+    log(`Você aceitou! A mão agora vale ${state.handValue} pontos.`);
+    render();
+    if (state.turn === 'them') {
+      scheduleBotTurn();
+    }
+  });
+
+  btnRaise.addEventListener('click', () => {
+    if (state.mode === 'online') {
+      socket.emit('respond_truco', { action: 'raise' });
+      return;
+    }
+    if (!state.pendingBet) return;
+    const nextIdx = BET_STEPS.indexOf(state.pendingBet.value) + 1;
+    if (nextIdx >= BET_STEPS.length) return;
+    const raiseVal = BET_STEPS[nextIdx];
+    state.handValue = state.pendingBet.value;
+    state.pendingBet = { value: raiseVal, by: 'us' };
+    state.lastBettor = 'us';
+    showBanner(`VOCÊ PEDIU ${BET_NAMES[raiseVal]}!`, 1200);
+    render();
+
+    setTimeout(() => {
+      const hasManilha = state.botHand.some((c) => getCardPower(c) >= 100);
+      if (hasManilha || Math.random() < 0.3) {
+        state.handValue = raiseVal;
+        state.pendingBet = null;
+        showBanner('BOT ACEITOU!', 1200);
+        render();
+        if (state.turn === 'them') scheduleBotTurn();
+      } else {
+        state.pendingBet = null;
+        showBanner('BOT CORREU!', 1400);
+        finishHand('us');
+      }
+    }, 900);
+  });
+
+  btnFold.addEventListener('click', () => {
+    if (state.mode === 'online') {
+      socket.emit('respond_truco', { action: 'fold' });
+      return;
+    }
+    if (!state.pendingBet) return;
+    state.pendingBet = null;
+    showBanner('VOCÊ CORREU!', 1200);
+    finishHand('them');
+  });
+
+  btnCover.addEventListener('click', () => {
+    state.coverNext = !state.coverNext;
+    render();
+  });
+
+  btnNewGame.addEventListener('click', () => {
+    if (state.mode === 'online') {
+      elLobbyModal.classList.remove('hidden');
+      return;
+    }
+    startNewMatch();
+  });
+  btnLobby.addEventListener('click', () => elLobbyModal.classList.remove('hidden'));
+  btnCloseLobby.addEventListener('click', () => elLobbyModal.classList.add('hidden'));
+  btnRules.addEventListener('click', () => elRulesModal.classList.remove('hidden'));
+  btnCloseRules.addEventListener('click', () => elRulesModal.classList.add('hidden'));
+  elRulesModal.addEventListener('click', (e) => {
+    if (e.target === elRulesModal) elRulesModal.classList.add('hidden');
+  });
+
+  // Lobby & Socket.io Events
+  btnPlayBot.addEventListener('click', () => {
+    state.mode = 'bot';
+    elLobbyModal.classList.add('hidden');
+    startNewMatch();
+  });
+
+  if (socket) {
+    btnCreateRoom.addEventListener('click', () => {
+      elLobbyError.classList.add('hidden');
+      socket.emit('create_room');
+    });
+
+    btnJoinRoom.addEventListener('click', () => {
+      elLobbyError.classList.add('hidden');
+      const code = inputRoomCode.value.trim();
+      if (!code) return;
+      socket.emit('join_room', { code });
+    });
+
+    btnCopyInvite.addEventListener('click', () => {
+      navigator.clipboard?.writeText(inputInviteLink.value);
+      btnCopyInvite.textContent = 'Copiado!';
+      setTimeout(() => (btnCopyInvite.textContent = 'Copiar'), 1500);
+    });
+
+    socket.on('room_created', ({ code }) => {
+      const url = `${window.location.origin}?sala=${code}`;
+      inputInviteLink.value = url;
+      elLobbyWaiting.classList.remove('hidden');
+    });
+
+    socket.on('room_error', ({ message }) => {
+      elLobbyError.textContent = message;
+      elLobbyError.classList.remove('hidden');
+    });
+
+    socket.on('room_ready', () => {
+      state.mode = 'online';
+      elLobbyWaiting.classList.add('hidden');
+      elLobbyModal.classList.add('hidden');
+      showBanner('OPONENTE CONECTADO!', 1400);
+    });
+
+    socket.on('game_state', (s) => {
+      state.mode = 'online';
+      Object.assign(state, s);
+      if (s.log) log(s.log);
+      render();
+    });
+
+    socket.on('banner', ({ text, duration }) => {
+      showBanner(text, duration);
+    });
+
+    socket.on('opponent_left', () => {
+      showBanner('Oponente saiu da sala.', 3000);
+      log('O oponente desconectou. Abra "Modo / Sala" para criar outra partida.');
+    });
+
+    const params = new URLSearchParams(window.location.search);
+    const salaParam = params.get('sala');
+    if (salaParam) {
+      inputRoomCode.value = salaParam;
+      socket.emit('join_room', { code: salaParam });
+    }
+  } else {
+    btnCreateRoom.disabled = true;
+    btnJoinRoom.disabled = true;
+  }
+
+  startNewMatch();
+})();

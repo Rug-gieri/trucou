@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Truco Paulista Online</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-suit">♣</span>
+        <h1>Truco Paulista</h1>
+      </div>
+      <div class="scoreboard">
+        <div class="score-box us">
+          <span class="label">NÓS</span>
+          <span id="score-us" class="points">0</span>
+          <span class="quedas">Quedas: <strong id="quedas-us">0</strong></span>
+        </div>
+        <div class="round-info">
+          <div class="hand-value">Vale <strong id="hand-value">1</strong></div>
+          <div class="round-dots" id="round-dots">
+            <span class="dot" data-round="0"></span>
+            <span class="dot" data-round="1"></span>
+            <span class="dot" data-round="2"></span>
+          </div>
+        </div>
+        <div class="score-box them">
+          <span class="label">ELES (Bot)</span>
+          <span id="score-them" class="points">0</span>
+          <span class="quedas">Quedas: <strong id="quedas-them">0</strong></span>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <button id="btn-lobby" class="btn btn-ghost">Modo / Sala</button>
+        <button id="btn-rules" class="btn btn-ghost" title="Regras">Regras</button>
+        <button id="btn-new-game" class="btn btn-ghost">Novo Jogo</button>
+      </div>
+    </header>
+
+    <main class="table-felt">
+      <!-- Opponent Area -->
+      <section class="player-area opponent-area">
+        <div class="player-tag">
+          <span class="avatar">🤖</span>
+          <span>Botão (Oponente)</span>
+          <span id="opp-status" class="status-pill"></span>
+        </div>
+        <div id="opponent-hand" class="hand opponent-hand"></div>
+      </section>
+
+      <!-- Center Table -->
+      <section class="center-table">
+        <div class="deck-area">
+          <div class="card back deck-stack" title="Baralho">
+            <div class="card-back-pattern"></div>
+          </div>
+          <div class="vira-slot">
+            <span class="slot-label">VIRA</span>
+            <div id="vira-card" class="card-placeholder"></div>
+          </div>
+          <div class="manilha-hint" id="manilha-hint">Manilha: -</div>
+        </div>
+
+        <div class="played-area">
+          <div class="played-slot">
+            <span class="slot-label">Oponente</span>
+            <div id="played-them" class="card-slot"></div>
+          </div>
+          <div class="played-slot">
+            <span class="slot-label">Você</span>
+            <div id="played-us" class="card-slot"></div>
+          </div>
+        </div>
+
+        <div id="table-banner" class="table-banner hidden"></div>
+      </section>
+
+      <!-- Player Area -->
+      <section class="player-area user-area">
+        <div id="player-hand" class="hand player-hand"></div>
+        <div class="controls-bar">
+          <div class="player-tag">
+            <span class="avatar">🧑</span>
+            <span>Você</span>
+            <span id="player-status" class="status-pill"></span>
+          </div>
+          <div class="action-buttons" id="action-buttons">
+            <button id="btn-cover" class="btn btn-secondary" title="Jogar a próxima carta virada para baixo">
+              Esconder Carta: <strong id="cover-state">OFF</strong>
+            </button>
+            <button id="btn-truco" class="btn btn-truco">TRUCO!</button>
+          </div>
+          <div class="response-buttons hidden" id="response-buttons">
+            <button id="btn-accept" class="btn btn-accept">Aceitar</button>
+            <button id="btn-raise" class="btn btn-truco">Pedir 6!</button>
+            <button id="btn-fold" class="btn btn-fold">Correr</button>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="log-bar">
+      <div id="game-log" class="game-log">Bem-vindo ao Truco Paulista! Clique em uma carta para jogar.</div>
+    </footer>
+  </div>
+
+  <!-- Rules Modal -->
+  <div id="rules-modal" class="modal hidden">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2>Regras do Truco Paulista</h2>
+        <button id="btn-close-rules" class="btn btn-ghost">✕</button>
+      </div>
+      <div class="modal-body">
+        <p><strong>Objetivo:</strong> Ser o primeiro a fazer <strong>12 pontos</strong> (tentos).</p>
+        <p><strong>Ordem das cartas (da mais fraca para a mais forte):</strong><br>
+        4, 5, 6, 7, Q, J, K, A, 2, 3 — e acima de todas estão as <strong>Manilhas</strong>.</p>
+        <p><strong>Manilhas:</strong> A carta seguinte à <em>Vira</em> é a manilha da rodada. Ordem dos naipes das manilhas:<br>
+        <strong>♣ Paus (Zap)</strong> &gt; <strong>♥ Copas</strong> &gt; <strong>♠ Espadas</strong> &gt; <strong>♦ Ouros</strong>.</p>
+        <p><strong>Melhor de 3:</strong> Cada mão tem até 3 rodadas. Quem vencer 2 rodadas leva os pontos da mão.</p>
+        <p><strong>Truco:</strong> Você pode pedir <strong>Truco (3)</strong>, <strong>Seis (6)</strong>, <strong>Nove (9)</strong> ou <strong>Doze (12)</strong> a qualquer momento na sua vez.</p>
+        <p><strong>Mão de 11:</strong> Quando um jogador chega a 11 pontos, a mão vale 3 pontos automaticamente e não é permitido pedir truco.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Lobby / Mode Modal -->
+  <div id="lobby-modal" class="modal">
+    <div class="modal-content lobby-content">
+      <div class="modal-header">
+        <h2>Truco Paulista</h2>
+        <button id="btn-close-lobby" class="btn btn-ghost">✕</button>
+      </div>
+      <div class="modal-body">
+        <button id="btn-play-bot" class="btn btn-truco btn-full">Jogar contra Bot (Offline)</button>
+        <div class="divider">ou</div>
+        <button id="btn-create-room" class="btn btn-accept btn-full">Criar Sala Online 1v1</button>
+        <div class="join-row">
+          <input id="input-room-code" type="text" placeholder="Código da sala (ex: A1B2C3)" maxlength="8" />
+          <button id="btn-join-room" class="btn btn-secondary">Entrar</button>
+        </div>
+        <div id="lobby-waiting" class="lobby-waiting hidden">
+          <p>Sala criada! Envie o link abaixo para seu amigo:</p>
+          <div class="invite-box">
+            <input id="invite-link" type="text" readonly />
+            <button id="btn-copy-invite" class="btn btn-truco">Copiar</button>
+          </div>
+          <p class="waiting-text">Aguardando oponente entrar...</p>
+        </div>
+        <p id="lobby-error" class="lobby-error hidden"></p>
+      </div>
+    </div>
+  </div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="truco.js"></script>
+</body>
+</html>
