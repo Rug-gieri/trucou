@@ -962,6 +962,8 @@
       btnPlayBot.classList.add('hidden');
       elLobbyDivider.classList.add('hidden');
       btnCreateRoom.classList.add('hidden');
+      const step2 = document.getElementById('lobby-step-2');
+      if (step2) step2.classList.add('hidden');
       btnJoinRoom.classList.remove('btn-secondary');
       btnJoinRoom.classList.add('btn-accept');
       elLobbyModal.classList.remove('hidden');

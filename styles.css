@@ -925,6 +925,15 @@ select {
   text-align: center;
 }
 
+.lobby-field-label {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  margin-top: 0.25rem;
+}
+
 @media (max-width: 640px) {
   body,
   .app {
