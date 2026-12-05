@@ -10,6 +10,16 @@
   <link rel="stylesheet" href="styles.css?v=2" />
 </head>
 <body>
+  <!-- Splash / Loading Screen -->
+  <div id="splash-screen" class="splash-screen">
+    <div class="splash-stage">
+      <div class="splash-ring"></div>
+      <div class="splash-sparks"></div>
+      <img src="logo_trucou.png?v=3" alt="Trucou" class="splash-logo" />
+    </div>
+    <div class="splash-loader"><div class="splash-loader-bar"></div></div>
+  </div>
+
   <div class="app">
     <header class="topbar">
       <div class="brand">
@@ -174,6 +184,7 @@
             <button id="btn-cover" class="btn btn-secondary" title="Jogar a próxima carta virada para baixo">
               Esconder Carta: <strong id="cover-state">OFF</strong>
             </button>
+            <button id="btn-run-hand" class="btn btn-fold" title="Fugir desta mão antes de jogar">Fugir</button>
             <button id="btn-truco" class="btn btn-truco">TRUCO!</button>
           </div>
           <div class="response-buttons hidden" id="response-buttons">

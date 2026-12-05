@@ -1487,6 +1487,129 @@ body[data-card-back="rosa-pinterest"] .card-back-pattern {
   border-color: rgba(255, 255, 255, 0.7);
 }
 
+.splash-screen {
+  position: fixed;
+  inset: 0;
+  background: var(--bg-dark);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1.5rem;
+  z-index: 999;
+  transition: opacity 0.45s ease, visibility 0.45s ease;
+}
+
+.splash-screen.fade-out {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.splash-stage {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.splash-ring {
+  position: absolute;
+  width: 110px;
+  height: 110px;
+  border-radius: 50%;
+  border: 2px solid var(--gold);
+  opacity: 0;
+  pointer-events: none;
+  animation: splashShockwave 0.85s ease-out infinite;
+}
+
+.splash-sparks {
+  position: absolute;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: transparent;
+  pointer-events: none;
+  animation: splashSparks 0.85s ease-out infinite;
+}
+
+@keyframes splashShockwave {
+  0%, 40% {
+    transform: scale(0.5);
+    opacity: 0;
+  }
+  45% {
+    transform: scale(0.7);
+    opacity: 0.9;
+  }
+  100% {
+    transform: scale(2.1);
+    opacity: 0;
+  }
+}
+
+@keyframes splashSparks {
+  0%, 42% {
+    opacity: 0;
+    box-shadow: 0 0 0 0 var(--gold), 0 0 0 0 #fff, 0 0 0 0 var(--gold), 0 0 0 0 #fff, 0 0 0 0 var(--gold), 0 0 0 0 #fff, 0 0 0 0 var(--gold), 0 0 0 0 #fff;
+  }
+  48% {
+    opacity: 1;
+    box-shadow: 0 -20px 0 1px var(--gold), 16px -16px 0 1px #fff, 24px 0 0 1px var(--gold), 16px 16px 0 1px #fff, 0 20px 0 1px var(--gold), -16px 16px 0 1px #fff, -24px 0 0 1px var(--gold), -16px -16px 0 1px #fff;
+  }
+  100% {
+    opacity: 0;
+    box-shadow: 0 -85px 0 0 var(--gold), 62px -62px 0 0 #fff, 90px 0 0 0 var(--gold), 62px 62px 0 0 #fff, 0 85px 0 0 var(--gold), -62px 62px 0 0 #fff, -90px 0 0 0 var(--gold), -62px -62px 0 0 #fff;
+  }
+}
+
+.splash-logo {
+  height: 110px;
+  width: auto;
+  object-fit: contain;
+  animation: splashSlam 0.85s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+.splash-loader {
+  width: 140px;
+  height: 4px;
+  background: rgba(255, 255, 255, 0.1);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.splash-loader-bar {
+  width: 0%;
+  height: 100%;
+  background: var(--gold);
+  border-radius: 999px;
+  animation: splashFill 1.8s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes splashSlam {
+  0%, 100% {
+    transform: scale(1) translateY(0);
+  }
+  25% {
+    transform: scale(1.22) translateY(-16px) rotate(-2deg);
+  }
+  45% {
+    transform: scale(0.92) translateY(6px) rotate(1deg);
+  }
+  60% {
+    transform: scale(1.04) translateY(-2px);
+  }
+  75% {
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes splashFill {
+  0% { width: 0%; }
+  100% { width: 100%; }
+}
+
 .victory-modal-content {
   max-width: 440px;
   text-align: center;

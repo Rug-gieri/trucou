@@ -62,6 +62,7 @@
   const elResponseButtons = document.getElementById('response-buttons');
   const btnCover = document.getElementById('btn-cover');
   const elCoverState = document.getElementById('cover-state');
+  const btnRunHand = document.getElementById('btn-run-hand');
   const btnTruco = document.getElementById('btn-truco');
   const btnAccept = document.getElementById('btn-accept');
   const btnRaise = document.getElementById('btn-raise');
@@ -196,7 +197,14 @@
   btnPlayAgain.addEventListener('click', () => {
     elVictoryModal.classList.add('hidden');
     if (state.mode === 'bot') {
-      startNewMatch();
+      const elSplash = document.getElementById('splash-screen');
+  if (elSplash) {
+    window.addEventListener('load', () => {
+      setTimeout(() => elSplash.classList.add('fade-out'), 1800);
+    });
+  }
+
+  startNewMatch();
     }
   });
   let bannerTimer = null;
@@ -317,10 +325,11 @@
     if (elPlayerStatus) elPlayerStatus.textContent = state.turn === 'us' && !state.locked ? 'Sua vez' : '';
     elOppStatus.textContent = state.turn === 'them' && !state.locked ? (isOnline ? 'Jogando...' : 'Pensando...') : '';
 
-    // Cover button
+    // Cover & Run Hand buttons
     btnCover.disabled = !canPlay || state.roundIndex === 0;
     btnCover.classList.toggle('active', state.coverNext);
     elCoverState.textContent = state.coverNext ? 'ON' : 'OFF';
+    btnRunHand.disabled = !canPlay || state.roundIndex !== 0 || !!state.playedUs;
 
     // Truco / Response buttons
     if (state.pendingBet && state.pendingBet.by === 'them') {
@@ -701,6 +710,16 @@
     finishHand('them');
   });
 
+  btnRunHand.addEventListener('click', () => {
+    if (state.locked || state.turn !== 'us' || state.pendingBet || state.roundIndex !== 0 || state.playedUs) return;
+    if (state.mode === 'online') {
+      socket.emit('run_hand');
+      return;
+    }
+    showBanner('VOCÊ FUGIU!', 1200);
+    finishHand('them');
+  });
+
   btnCover.addEventListener('click', () => {
     state.coverNext = !state.coverNext;
     render();
@@ -712,7 +731,14 @@
       elLobbyModal.classList.remove('hidden');
       return;
     }
-    startNewMatch();
+    const elSplash = document.getElementById('splash-screen');
+  if (elSplash) {
+    window.addEventListener('load', () => {
+      setTimeout(() => elSplash.classList.add('fade-out'), 1800);
+    });
+  }
+
+  startNewMatch();
   });
   // Dark Mode switch (default ON)
   const isSavedDark = localStorage.getItem('truco-dark-mode') !== '0';
@@ -881,7 +907,14 @@
   btnPlayBot.addEventListener('click', () => {
     state.mode = 'bot';
     elLobbyModal.classList.add('hidden');
-    startNewMatch();
+    const elSplash = document.getElementById('splash-screen');
+  if (elSplash) {
+    window.addEventListener('load', () => {
+      setTimeout(() => elSplash.classList.add('fade-out'), 1800);
+    });
+  }
+
+  startNewMatch();
   });
 
   if (socket) {
@@ -974,6 +1007,13 @@
   } else {
     btnCreateRoom.disabled = true;
     btnJoinRoom.disabled = true;
+  }
+
+  const elSplash = document.getElementById('splash-screen');
+  if (elSplash) {
+    window.addEventListener('load', () => {
+      setTimeout(() => elSplash.classList.add('fade-out'), 1800);
+    });
   }
 
   startNewMatch();

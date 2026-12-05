@@ -307,6 +307,15 @@ io.on('connection', (socket) => {
     }
   });
 
+  socket.on('run_hand', () => {
+    const room = rooms.get(socket.data.roomCode);
+    if (!room || room.locked || room.pendingBet || room.roundIndex !== 0) return;
+    const pIdx = room.players.indexOf(socket.id);
+    if (pIdx === -1 || room.turn !== pIdx || room.played[pIdx]) return;
+    const oppIdx = pIdx === 0 ? 1 : 0;
+    finishHand(room, oppIdx, `${room.names[pIdx]} fugiu da mão!`);
+  });
+
   socket.on('send_reaction', ({ file }) => {
     const room = rooms.get(socket.data.roomCode);
     if (!room) return;
