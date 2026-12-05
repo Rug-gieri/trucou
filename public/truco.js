@@ -1,14 +1,5 @@
 (() => {
-  const RANKS = ['4', '5', '6', '7', 'Q', 'J', 'K', 'A', '2', '3'];
-  const SUITS = [
-    { symbol: '♦', name: 'Ouros', power: 0, red: true },
-    { symbol: '♠', name: 'Espadas', power: 1, red: false },
-    { symbol: '♥', name: 'Copas', power: 2, red: true },
-    { symbol: '♣', name: 'Paus', power: 3, red: false },
-  ];
-
-  const BET_STEPS = [1, 3, 6, 9, 12];
-  const BET_NAMES = { 3: 'TRUCO', 6: 'SEIS', 9: 'NOVE', 12: 'DOZE' };
+  const { RANKS, SUITS, BET_STEPS, BET_NAMES, buildDeck, getCardPower: sharedGetCardPower } = window.TrucoRules;
 
   const state = {
     mode: 'bot', // 'bot' | 'online'
@@ -293,26 +284,8 @@
     }
   }
 
-  function buildDeck() {
-    const deck = [];
-    for (const rank of RANKS) {
-      for (const suit of SUITS) {
-        deck.push({ rank, suit });
-      }
-    }
-    for (let i = deck.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [deck[i], deck[j]] = [deck[j], deck[i]];
-    }
-    return deck;
-  }
-
   function getCardPower(card) {
-    if (!card || card.hidden) return -1;
-    if (card.rank === state.manilhaRank) {
-      return 100 + card.suit.power;
-    }
-    return RANKS.indexOf(card.rank);
+    return sharedGetCardPower(card, state.manilhaRank);
   }
 
   function createCardElement(card, { playable = false, faceDown = false, index = -1 } = {}) {
@@ -459,7 +432,12 @@
     btnCover.disabled = !canPlay || state.roundIndex === 0;
     btnCover.classList.toggle('active', state.coverNext);
     elCoverState.textContent = state.coverNext ? 'ON' : 'OFF';
-    btnRunHand.disabled = !canPlay || state.roundIndex !== 0 || !!state.playedUs;
+    if (state.isMaoDeOnze) {
+      btnRunHand.disabled =
+        state.locked || !!state.pendingBet || state.roundIndex !== 0 || !!state.playedUs || state.scoreUs !== 11;
+    } else {
+      btnRunHand.disabled = !canPlay || state.roundIndex !== 0 || !!state.playedUs;
+    }
 
     // Truco / Response buttons
     if (state.pendingBet && state.pendingBet.by === 'them') {
@@ -578,6 +556,12 @@
       if (state.mode === 'online') {
         socket.emit('play_card', { index, cover: state.coverNext });
         state.coverNext = false;
+        setTimeout(() => {
+          if (state.mode === 'online' && state.locked && !state.playedUs) {
+            state.locked = false;
+            render();
+          }
+        }, 2500);
         return;
       }
       const card = state.playerHand.splice(index, 1)[0];
@@ -872,7 +856,8 @@
     showBanner(`VOCÊ PEDIU ${BET_NAMES[raiseVal]}!`, 1200);
     render();
 
-    setTimeout(() => {
+    clearTimeout(botBetTimer);
+    botBetTimer = setTimeout(() => {
       const hasManilha = state.botHand.some((c) => getCardPower(c) >= 100);
       if (hasManilha || Math.random() < 0.3) {
         state.handValue = raiseVal;
@@ -900,10 +885,18 @@
   });
 
   btnRunHand.addEventListener('click', () => {
-    if (state.locked || state.turn !== 'us' || state.pendingBet || state.roundIndex !== 0 || state.playedUs) return;
+    if (state.locked || state.pendingBet || state.roundIndex !== 0 || state.playedUs) return;
+    if (state.isMaoDeOnze) {
+      if (state.scoreUs !== 11) return;
+    } else if (state.turn !== 'us') {
+      return;
+    }
     if (state.mode === 'online') {
       socket.emit('run_hand');
       return;
+    }
+    if (state.isMaoDeOnze) {
+      state.handValue = 1;
     }
     showBanner('VOCÊ FUGIU!', 1200);
     finishHand('them');
@@ -1132,7 +1125,9 @@
       setTimeout(() => (btnCopyInvite.textContent = 'Copiar'), 1500);
     });
 
-    socket.on('room_created', ({ code }) => {
+    socket.on('room_created', ({ code, sessionId }) => {
+      if (sessionId) sessionStorage.setItem('truco-session-id', sessionId);
+      sessionStorage.setItem('truco-room-code', code);
       const url = `${window.location.origin}?sala=${code}`;
       inputInviteLink.value = url;
       elLobbyWaiting.classList.remove('hidden');
@@ -1143,12 +1138,45 @@
       elLobbyError.classList.remove('hidden');
     });
 
-    socket.on('room_ready', () => {
+    socket.on('room_ready', ({ code, sessionId } = {}) => {
+      if (sessionId) sessionStorage.setItem('truco-session-id', sessionId);
+      if (code) sessionStorage.setItem('truco-room-code', code);
       state.mode = 'online';
       if (elLog) elLog.innerHTML = '';
       elLobbyWaiting.classList.add('hidden');
       elLobbyModal.classList.add('hidden');
       showBanner('OPONENTE CONECTADO!', 1400);
+    });
+
+    socket.on('room_rejoined', ({ code, sessionId }) => {
+      if (sessionId) sessionStorage.setItem('truco-session-id', sessionId);
+      if (code) sessionStorage.setItem('truco-room-code', code);
+      state.mode = 'online';
+      elLobbyModal.classList.add('hidden');
+      showBanner('RECONECTADO À SALA!', 1400);
+    });
+
+    socket.on('connect', () => {
+      const savedSession = sessionStorage.getItem('truco-session-id');
+      const savedRoom = sessionStorage.getItem('truco-room-code');
+      if (savedSession && savedRoom) {
+        socket.emit('rejoin_room', { code: savedRoom, sessionId: savedSession });
+      }
+    });
+
+    socket.on('opponent_reconnecting', () => {
+      showBanner('Oponente reconectando...', 2500);
+      log('Oponente perdeu a conexão. Aguardando reconexão...');
+    });
+
+    socket.on('opponent_reconnected', () => {
+      showBanner('Oponente reconectou!', 1400);
+      log('Oponente reconectou à partida.');
+    });
+
+    socket.on('rematch_requested', () => {
+      showBanner('Oponente pediu revanche!', 2000);
+      log('O oponente quer jogar novamente!');
     });
 
     socket.on('game_state', (s) => {
@@ -1179,6 +1207,8 @@
     });
 
     socket.on('opponent_left', () => {
+      sessionStorage.removeItem('truco-session-id');
+      sessionStorage.removeItem('truco-room-code');
       showBanner('Oponente saiu da sala.', 3000);
       log('O oponente desconectou. Abra "Modo / Sala" para criar outra partida.');
     });
@@ -1223,8 +1253,6 @@
         elRulesModal.classList.add('hidden');
       } else if (elLobbyModal && !elLobbyModal.classList.contains('hidden')) {
         elLobbyModal.classList.add('hidden');
-      } else if (elVictoryModal && !elVictoryModal.classList.contains('hidden')) {
-        elVictoryModal.classList.add('hidden');
       }
       if (elTopbarActions) elTopbarActions.classList.remove('open');
       if (elLogSidebar) elLogSidebar.classList.remove('open');
@@ -1243,7 +1271,7 @@
     if (e.key === '1' || e.key === '2' || e.key === '3') {
       const idx = Number(e.key) - 1;
       if (state.turn === 'us' && !state.locked && !state.pendingBet && idx < state.playerHand.length) {
-        playCard(idx);
+        handlePlayerCardClick(idx, elPlayerHand.children[idx]);
       }
     }
   });

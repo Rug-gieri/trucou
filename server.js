@@ -24,14 +24,27 @@ app.get('/health', (req, res) => {
 });
 
 const REACTION_FILES = new Set([
-  'risada.mp3',
-  'choro.mp3',
-  'aplauso.mp3',
-  'vaia.mp3',
-  'grito.mp3',
-  'truco.mp3',
-  'surpresa.mp3',
-  'silencio.mp3',
+  'actualy.jpg',
+  'dontdothat.png',
+  'dontsaythat.jpg',
+  'eeew.jpg',
+  'goodbye.jpg',
+  'hehe.jpg',
+  'hihhi.jpg',
+  'hmmm.jpg',
+  'how.jpg',
+  'lastmoove.jpg',
+  'lub_lub.jpg',
+  'me.jpg',
+  'nah.jpg',
+  'nicemf.jpg',
+  'nothing.jpg',
+  'shhh.jpg',
+  'sorry.jpg',
+  'what.jpg',
+  'whyyyy.jpg',
+  'yaaaaaaaaaaa.jpg',
+  'yeiy.jpg',
 ]);
 
 const RECONNECT_GRACE_MS = 20000;
@@ -147,7 +160,7 @@ function emitState(room, extra = {}) {
       playerHand,
       oppCardCount: room.hands[oppIdx].length,
       playedUs: room.played[idx],
-      playedThem: room.played[oppIdx],
+      playedThem: room.played[oppIdx] && room.played[oppIdx].hidden ? { hidden: true } : room.played[oppIdx],
       roundIndex: room.roundIndex,
       roundResults: roundResultsForPlayer,
       turn: room.turn === idx ? 'us' : 'them',
@@ -305,6 +318,10 @@ io.on('connection', (socket) => {
       return;
     }
 
+    if (socket.data.roomCode && socket.data.roomCode !== cleanCode) {
+      leaveCurrentRoom(socket);
+    }
+
     clearDisconnectTimer(room, pIdx);
     room.disconnected[pIdx] = false;
     room.players[pIdx] = socket.id;
@@ -423,11 +440,14 @@ io.on('connection', (socket) => {
     const room = rooms.get(socket.data.roomCode);
     if (!room || room.locked || room.pendingBet || room.roundIndex !== 0 || room.matchOver) return;
     const pIdx = room.players.indexOf(socket.id);
-    if (pIdx === -1 || room.turn !== pIdx || room.played[pIdx]) return;
-    const oppIdx = pIdx === 0 ? 1 : 0;
+    if (pIdx === -1 || room.played[pIdx]) return;
     if (room.isMaoDeOnze) {
+      if (room.scores[pIdx] !== 11) return;
       room.handValue = 1;
+    } else if (room.turn !== pIdx) {
+      return;
     }
+    const oppIdx = pIdx === 0 ? 1 : 0;
     finishHand(room, oppIdx, `${room.names[pIdx]} fugiu da mão!`);
   });
 
@@ -481,6 +501,10 @@ io.on('connection', (socket) => {
 
     room.disconnected[pIdx] = true;
     socket.to(code).emit('opponent_reconnecting');
+
+    if (socket.data.roomCode && socket.data.roomCode !== cleanCode) {
+      leaveCurrentRoom(socket);
+    }
 
     clearDisconnectTimer(room, pIdx);
     room.disconnectTimers[pIdx] = setTimeout(() => {
