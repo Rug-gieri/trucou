@@ -355,6 +355,7 @@
   }
 
   function startNewMatch() {
+    if (elLog) elLog.innerHTML = '';
     state.scoreUs = 0;
     state.scoreThem = 0;
     state.dealer = 'them';
@@ -924,6 +925,7 @@
 
     socket.on('room_ready', () => {
       state.mode = 'online';
+      if (elLog) elLog.innerHTML = '';
       elLobbyWaiting.classList.add('hidden');
       elLobbyModal.classList.add('hidden');
       showBanner('OPONENTE CONECTADO!', 1400);
