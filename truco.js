@@ -53,6 +53,8 @@
   const elLog = document.getElementById('game-log');
   const elPlayerStatus = document.getElementById('player-status');
   const elOppStatus = document.getElementById('opp-status');
+  const elThemLabel = document.getElementById('them-label');
+  const elOppName = document.getElementById('opp-name');
 
   const elActionButtons = document.getElementById('action-buttons');
   const elResponseButtons = document.getElementById('response-buttons');
@@ -63,7 +65,17 @@
   const btnRaise = document.getElementById('btn-raise');
   const btnFold = document.getElementById('btn-fold');
   const btnNewGame = document.getElementById('btn-new-game');
+  const toggleDarkMode = document.getElementById('toggle-dark-mode');
+  const selectTheme = document.getElementById('select-theme');
   const btnLobby = document.getElementById('btn-lobby');
+  const btnMenu = document.getElementById('btn-menu');
+  const elTopbarActions = document.getElementById('topbar-actions');
+  const btnReact = document.getElementById('btn-react');
+  const elReactionPicker = document.getElementById('reaction-picker');
+  const elReactionGrid = document.getElementById('reaction-grid');
+  const btnCloseReactions = document.getElementById('btn-close-reactions');
+  const elReactionUs = document.getElementById('reaction-us');
+  const elReactionThem = document.getElementById('reaction-them');
   const btnRules = document.getElementById('btn-rules');
   const btnCloseRules = document.getElementById('btn-close-rules');
   const elRulesModal = document.getElementById('rules-modal');
@@ -129,12 +141,10 @@
     div.innerHTML = `
       <div class="card-corner">
         <span>${card.rank}</span>
-        <span>${card.suit.symbol}</span>
       </div>
       <div class="card-center">${card.suit.symbol}</div>
       <div class="card-corner bottom">
         <span>${card.rank}</span>
-        <span>${card.suit.symbol}</span>
       </div>
     `;
 
@@ -195,9 +205,12 @@
       elPlayedThem.appendChild(createCardElement(state.playedThem));
     }
 
-    // Status pills
+    // Status pills & opponent labels
+    const isOnline = state.mode === 'online';
+    elThemLabel.textContent = isOnline ? 'OPONENTE' : 'ELES (Bot)';
+    elOppName.textContent = isOnline ? 'Oponente' : 'Botão (Oponente)';
     elPlayerStatus.textContent = state.turn === 'us' && !state.locked ? 'Sua vez' : '';
-    elOppStatus.textContent = state.turn === 'them' && !state.locked ? 'Pensando...' : '';
+    elOppStatus.textContent = state.turn === 'them' && !state.locked ? (isOnline ? 'Jogando...' : 'Pensando...') : '';
 
     // Cover button
     btnCover.disabled = !canPlay || state.roundIndex === 0;
@@ -551,18 +564,126 @@
   });
 
   btnNewGame.addEventListener('click', () => {
+    elTopbarActions.classList.remove('open');
     if (state.mode === 'online') {
       elLobbyModal.classList.remove('hidden');
       return;
     }
     startNewMatch();
   });
-  btnLobby.addEventListener('click', () => elLobbyModal.classList.remove('hidden'));
+  // Dark Mode switch (independent)
+  const isSavedDark = localStorage.getItem('truco-dark-mode') === '1';
+  if (isSavedDark) {
+    document.body.classList.add('dark-mode');
+    toggleDarkMode.checked = true;
+  }
+  toggleDarkMode.addEventListener('change', () => {
+    const isDark = toggleDarkMode.checked;
+    document.body.classList.toggle('dark-mode', isDark);
+    localStorage.setItem('truco-dark-mode', isDark ? '1' : '0');
+  });
+
+  // Color Themes selector (independent)
+  function applyTheme(themeId) {
+    if (themeId === 'default') {
+      document.body.removeAttribute('data-theme');
+    } else {
+      document.body.setAttribute('data-theme', themeId);
+    }
+    selectTheme.value = themeId;
+    localStorage.setItem('truco-theme', themeId);
+  }
+
+  const savedTheme = localStorage.getItem('truco-theme') || 'default';
+  applyTheme(savedTheme);
+
+  selectTheme.addEventListener('change', () => {
+    applyTheme(selectTheme.value);
+  });
+
+  btnMenu.addEventListener('click', (e) => {
+    e.stopPropagation();
+    elTopbarActions.classList.toggle('open');
+  });
+
+  document.addEventListener('click', (e) => {
+    if (!elTopbarActions.contains(e.target) && !btnMenu.contains(e.target)) {
+      elTopbarActions.classList.remove('open');
+    }
+  });
+
+  btnLobby.addEventListener('click', () => {
+    elTopbarActions.classList.remove('open');
+    elLobbyModal.classList.remove('hidden');
+  });
   btnCloseLobby.addEventListener('click', () => elLobbyModal.classList.add('hidden'));
-  btnRules.addEventListener('click', () => elRulesModal.classList.remove('hidden'));
+  btnRules.addEventListener('click', () => {
+    elTopbarActions.classList.remove('open');
+    elRulesModal.classList.remove('hidden');
+  });
   btnCloseRules.addEventListener('click', () => elRulesModal.classList.add('hidden'));
   elRulesModal.addEventListener('click', (e) => {
     if (e.target === elRulesModal) elRulesModal.classList.add('hidden');
+  });
+
+  // Reactions
+  const REACTION_FILES = [
+    'actualy.png',
+    'goodbye.jpg',
+    'hihhi.jpg',
+    'hmmm.png',
+    'lub_lub.jpg',
+    'nah.jpg',
+    'nicemf.jpg',
+    'nothing.jpg',
+    'shhh.jpg',
+    'what.jpg',
+    'yaaaaaaaaaaa.jpg',
+    'yeiy.jpg',
+  ];
+
+  const reactionTimers = { us: null, them: null };
+  function showReaction(who, file) {
+    const el = who === 'us' ? elReactionUs : elReactionThem;
+    el.innerHTML = `<img src="react%20trucou/${encodeURIComponent(file)}" alt="Reação" />`;
+    el.classList.remove('hidden');
+    clearTimeout(reactionTimers[who]);
+    reactionTimers[who] = setTimeout(() => el.classList.add('hidden'), 4500);
+  }
+
+  REACTION_FILES.forEach((file) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'reaction-item';
+    btn.innerHTML = `<img src="react%20trucou/${encodeURIComponent(file)}" alt="${file}" />`;
+    btn.addEventListener('click', () => {
+      elReactionPicker.classList.add('hidden');
+      if (state.mode === 'online' && socket) {
+        socket.emit('send_reaction', { file });
+      } else {
+        showReaction('us', file);
+        if (Math.random() < 0.6) {
+          const reply = REACTION_FILES[Math.floor(Math.random() * REACTION_FILES.length)];
+          setTimeout(() => showReaction('them', reply), 700);
+        }
+      }
+    });
+    elReactionGrid.appendChild(btn);
+  });
+
+  btnReact.addEventListener('click', (e) => {
+    e.stopPropagation();
+    elReactionPicker.classList.toggle('hidden');
+  });
+
+  btnCloseReactions.addEventListener('click', () => {
+    elReactionPicker.classList.add('hidden');
+  });
+
+  document.addEventListener('click', (e) => {
+    if (!elReactionPicker.contains(e.target) && !btnReact.contains(e.target)) {
+      elReactionPicker.classList.add('hidden');
+    }
   });
 
   // Lobby & Socket.io Events
@@ -618,6 +739,10 @@
 
     socket.on('banner', ({ text, duration }) => {
       showBanner(text, duration);
+    });
+
+    socket.on('reaction', ({ from, file }) => {
+      showReaction(from, file);
     });
 
     socket.on('opponent_left', () => {

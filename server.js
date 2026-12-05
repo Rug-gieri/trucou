@@ -300,6 +300,16 @@ io.on('connection', (socket) => {
     }
   });
 
+  socket.on('send_reaction', ({ file }) => {
+    const room = rooms.get(socket.data.roomCode);
+    if (!room) return;
+    const pIdx = room.players.indexOf(socket.id);
+    if (pIdx === -1) return;
+    room.players.forEach((sid, idx) => {
+      io.to(sid).emit('reaction', { from: idx === pIdx ? 'us' : 'them', file });
+    });
+  });
+
   socket.on('disconnect', () => {
     const code = socket.data.roomCode;
     if (!code) return;

@@ -4,14 +4,13 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Truco Paulista Online</title>
-  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="styles.css?v=2" />
 </head>
 <body>
   <div class="app">
     <header class="topbar">
       <div class="brand">
-        <span class="brand-suit">♣</span>
-        <h1>Truco Paulista</h1>
+        <img src="logo_trucou.png" alt="Truco" class="brand-logo" />
       </div>
       <div class="scoreboard">
         <div class="score-box us">
@@ -28,15 +27,38 @@
           </div>
         </div>
         <div class="score-box them">
-          <span class="label">ELES (Bot)</span>
+          <span id="them-label" class="label">ELES (Bot)</span>
           <span id="score-them" class="points">0</span>
           <span class="quedas">Quedas: <strong id="quedas-them">0</strong></span>
         </div>
       </div>
-      <div class="topbar-actions">
-        <button id="btn-lobby" class="btn btn-ghost">Modo / Sala</button>
-        <button id="btn-rules" class="btn btn-ghost" title="Regras">Regras</button>
-        <button id="btn-new-game" class="btn btn-ghost">Novo Jogo</button>
+      <div class="topbar-menu-wrapper">
+        <button id="btn-menu" class="btn btn-ghost btn-menu-toggle" title="Opções" aria-label="Abrir opções">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+        </button>
+        <div id="topbar-actions" class="topbar-actions">
+          <label class="menu-row switch-row" for="toggle-dark-mode">
+            <span>Modo Escuro</span>
+            <span class="switch">
+              <input type="checkbox" id="toggle-dark-mode" />
+              <span class="slider"></span>
+            </span>
+          </label>
+          <div class="menu-row select-row">
+            <label for="select-theme">Tema</label>
+            <select id="select-theme" class="theme-select">
+              <option value="default">Verde Clássico</option>
+              <option value="rosa">Rosa</option>
+              <option value="roxo">Roxo</option>
+              <option value="verde-escuro">Verde Escuro</option>
+              <option value="azul-escuro">Azul Escuro</option>
+            </select>
+          </div>
+          <div class="menu-divider"></div>
+          <button id="btn-lobby" class="btn btn-ghost">Modo / Sala</button>
+          <button id="btn-rules" class="btn btn-ghost" title="Regras">Regras</button>
+          <button id="btn-new-game" class="btn btn-ghost">Novo Jogo</button>
+        </div>
       </div>
     </header>
 
@@ -44,9 +66,12 @@
       <!-- Opponent Area -->
       <section class="player-area opponent-area">
         <div class="player-tag">
-          <span class="avatar">🤖</span>
-          <span>Botão (Oponente)</span>
+          <span class="avatar" aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="10" rx="2"/><circle cx="12" cy="5" r="2"/><path d="M12 7v4"/><line x1="8" y1="16" x2="8" y2="16"/><line x1="16" y1="16" x2="16" y2="16"/></svg>
+          </span>
+          <span id="opp-name">Botão (Oponente)</span>
           <span id="opp-status" class="status-pill"></span>
+          <div id="reaction-them" class="reaction-bubble hidden"></div>
         </div>
         <div id="opponent-hand" class="hand opponent-hand"></div>
       </section>
@@ -83,9 +108,24 @@
         <div id="player-hand" class="hand player-hand"></div>
         <div class="controls-bar">
           <div class="player-tag">
-            <span class="avatar">🧑</span>
+            <span class="avatar" aria-hidden="true">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+            </span>
             <span>Você</span>
             <span id="player-status" class="status-pill"></span>
+            <div id="reaction-us" class="reaction-bubble hidden"></div>
+          </div>
+          <div class="reaction-wrapper">
+            <button id="btn-react" class="btn btn-secondary" title="Enviar reação" aria-label="Enviar reação">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><line x1="9" y1="9" x2="9.01" y2="9"/><line x1="15" y1="9" x2="15.01" y2="9"/></svg>
+            </button>
+            <div id="reaction-picker" class="reaction-picker hidden">
+              <div class="reaction-picker-header">
+                <span>Reações</span>
+                <button id="btn-close-reactions" type="button" class="btn-close-reactions" aria-label="Fechar reações">✕</button>
+              </div>
+              <div id="reaction-grid" class="reaction-grid"></div>
+            </div>
           </div>
           <div class="action-buttons" id="action-buttons">
             <button id="btn-cover" class="btn btn-secondary" title="Jogar a próxima carta virada para baixo">
@@ -156,6 +196,6 @@
   </div>
 
   <script src="/socket.io/socket.io.js"></script>
-  <script src="truco.js"></script>
+  <script src="truco.js?v=2"></script>
 </body>
 </html>
