@@ -51,8 +51,89 @@
   const elPlayedThem = document.getElementById('played-them');
   const elBanner = document.getElementById('table-banner');
   const elLog = document.getElementById('game-log');
-  const elPlayerStatus = document.getElementById('player-status');
   const elOppStatus = document.getElementById('opp-status');
+  const toggleMute = document.getElementById('toggle-mute');
+
+  // Web Audio API Sound Effects
+  let audioCtx = null;
+  let isMuted = localStorage.getItem('truco-mute') === '1';
+  if (toggleMute) {
+    toggleMute.checked = isMuted;
+    toggleMute.addEventListener('change', () => {
+      isMuted = toggleMute.checked;
+      localStorage.setItem('truco-mute', isMuted ? '1' : '0');
+    });
+  }
+
+  function playSound(type) {
+    if (isMuted) return;
+    try {
+      if (!audioCtx) {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        if (!Ctx) return;
+        audioCtx = new Ctx();
+      }
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+
+      if (type === 'card') {
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(220, now);
+        osc.frequency.exponentialRampToValueAtTime(90, now + 0.08);
+        gain.gain.setValueAtTime(0.18, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+        osc.start(now);
+        osc.stop(now + 0.09);
+      } else if (type === 'truco') {
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(320, now);
+        osc.frequency.exponentialRampToValueAtTime(520, now + 0.18);
+        gain.gain.setValueAtTime(0.14, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+        osc.start(now);
+        osc.stop(now + 0.23);
+      } else if (type === 'win') {
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(523.25, now);
+        osc.frequency.setValueAtTime(659.25, now + 0.1);
+        osc.frequency.setValueAtTime(783.99, now + 0.2);
+        gain.gain.setValueAtTime(0.15, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.38);
+        osc.start(now);
+        osc.stop(now + 0.4);
+      } else if (type === 'lose') {
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(330, now);
+        osc.frequency.exponentialRampToValueAtTime(196, now + 0.28);
+        gain.gain.setValueAtTime(0.14, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
+        osc.start(now);
+        osc.stop(now + 0.32);
+      }
+    } catch {
+      // Ignore audio errors
+    }
+  }
+
+  let botTurnTimer = null;
+  let roundResolveTimer = null;
+  let newHandTimer = null;
+  let botBetTimer = null;
+
+  function clearPendingTimers() {
+    clearTimeout(botTurnTimer);
+    clearTimeout(roundResolveTimer);
+    clearTimeout(newHandTimer);
+    clearTimeout(botBetTimer);
+    botTurnTimer = null;
+    roundResolveTimer = null;
+    newHandTimer = null;
+    botBetTimer = null;
+  }
   const elThemLabel = document.getElementById('them-label');
   const elOppName = document.getElementById('opp-name');
   const elSlotLabelThem = document.getElementById('slot-label-them');
@@ -196,15 +277,10 @@
 
   btnPlayAgain.addEventListener('click', () => {
     elVictoryModal.classList.add('hidden');
-    if (state.mode === 'bot') {
-      const elSplash = document.getElementById('splash-screen');
-  if (elSplash) {
-    window.addEventListener('load', () => {
-      setTimeout(() => elSplash.classList.add('fade-out'), 1800);
-    });
-  }
-
-  startNewMatch();
+    if (state.mode === 'online' && socket) {
+      socket.emit('rematch');
+    } else {
+      startNewMatch();
     }
   });
   let bannerTimer = null;
@@ -353,7 +429,7 @@
       oppCount === 3;
     const handKey =
       isFullHand && state.vira
-        ? `${state.vira.rank}${state.vira.suit}-${state.playerHand.map((c) => c.rank + c.suit).join(',')}`
+        ? `${state.vira.rank}${state.vira.suit.symbol}-${state.playerHand.map((c) => c.rank + c.suit.symbol).join(',')}`
         : '';
     if (isFullHand && handKey && handKey !== lastDealtHandKey) {
       lastDealtHandKey = handKey;
@@ -372,11 +448,11 @@
 
     // Status pills & opponent labels
     const isOnline = state.mode === 'online';
+    const isUsMao = state.dealer === 'them';
     elThemLabel.textContent = isOnline ? (state.oppName || 'OPONENTE').toUpperCase() : 'BOT';
     elOppName.textContent = isOnline ? state.oppName || 'Oponente' : 'Botão (Oponente)';
-    elSlotLabelThem.textContent = isOnline ? state.oppName || 'Oponente' : 'Oponente';
-    elSlotLabelUs.textContent = isOnline ? state.myName || 'Você' : 'Você';
-    if (elPlayerStatus) elPlayerStatus.textContent = state.turn === 'us' && !state.locked ? 'Sua vez' : '';
+    elSlotLabelThem.textContent = (isOnline ? state.oppName || 'Oponente' : 'Oponente') + (!isUsMao ? ' (Mão)' : '');
+    elSlotLabelUs.textContent = (isOnline ? state.myName || 'Você' : 'Você') + (isUsMao ? ' (Mão)' : '');
     elOppStatus.textContent = state.turn === 'them' && !state.locked ? (isOnline ? 'Jogando...' : 'Pensando...') : '';
 
     // Cover & Run Hand buttons
@@ -418,6 +494,7 @@
   }
 
   function startNewMatch() {
+    clearPendingTimers();
     if (elLog) elLog.innerHTML = '';
     state.scoreUs = 0;
     state.scoreThem = 0;
@@ -429,17 +506,20 @@
     if (state.scoreUs >= 12 || state.scoreThem >= 12) {
       if (state.scoreUs >= 12) {
         state.quedasUs += 1;
+        playSound('win');
         showBanner('VOCÊ VENCEU A QUEDA!', 2400);
         launchConfetti(90);
         launchVictoryImages();
         showVictoryModal('us');
       } else {
         state.quedasThem += 1;
+        playSound('lose');
         showBanner('O BOT VENCEU A QUEDA!', 2400);
         showVictoryModal('them');
       }
-      state.scoreUs = 0;
-      state.scoreThem = 0;
+      state.locked = true;
+      render();
+      return;
     }
 
     const deck = buildDeck();
@@ -493,9 +573,9 @@
       cardEl.style.transition = 'transform 0.42s cubic-bezier(0.22, 1, 0.36, 1)';
       cardEl.style.transform = `translate(${dx}px, ${dy}px)`;
     }
+    playSound('card');
     setTimeout(() => {
       if (state.mode === 'online') {
-        state.locked = false;
         socket.emit('play_card', { index, cover: state.coverNext });
         state.coverNext = false;
         return;
@@ -513,10 +593,18 @@
   }
 
   function scheduleBotTurn() {
-    setTimeout(() => {
+    clearTimeout(botTurnTimer);
+    botTurnTimer = setTimeout(() => {
       if (state.locked || state.turn !== 'them') return;
       botDecideAndPlay();
     }, 750);
+  }
+
+  function botMaybeReact(files) {
+    if (Math.random() < 0.35 && typeof showReaction === 'function') {
+      const file = files[Math.floor(Math.random() * files.length)];
+      showReaction('them', file);
+    }
   }
 
   function botDecideAndPlay() {
@@ -529,12 +617,17 @@
       nextIdx < BET_STEPS.length;
 
     const maxPower = Math.max(...state.botHand.map(getCardPower));
-    if (canBotBet && !state.playedThem && ((maxPower >= 100 && Math.random() < 0.45) || Math.random() < 0.12)) {
+    const behindFirst = state.roundResults[0] === 'us';
+    const aheadFirst = state.roundResults[0] === 'them';
+    const betChance = aheadFirst ? 0.55 : behindFirst ? 0.25 : 0.4;
+    if (canBotBet && !state.playedThem && ((maxPower >= 100 && Math.random() < betChance) || Math.random() < 0.1)) {
       const betVal = BET_STEPS[nextIdx];
       state.pendingBet = { value: betVal, by: 'them' };
       state.lastBettor = 'them';
+      playSound('truco');
       showBanner(`BOT PEDIU ${BET_NAMES[betVal]}!`, 1500);
       log(`O Bot pediu ${BET_NAMES[betVal]} (${betVal} pontos). Você aceita?`);
+      botMaybeReact(['emoji_duvido.png', 'emoji_vai_encarar.png']);
       render();
       return;
     }
@@ -558,15 +651,20 @@
       });
       chosenIdx = bestWinIdx !== -1 ? bestWinIdx : weakestIdx;
     } else {
-      // Lead with medium-strong card
-      chosenIdx = state.botHand.reduce(
-        (best, c, idx, arr) => (getCardPower(c) > getCardPower(arr[best]) ? idx : best),
-        0
-      );
+      // Lead: don't waste Zap (103) on 1st round lead if we have another card
+      const isFirstLead = state.roundIndex === 0;
+      chosenIdx = state.botHand.reduce((best, c, idx, arr) => {
+        const p = getCardPower(c);
+        const bestP = getCardPower(arr[best]);
+        if (isFirstLead && p === 103 && arr.length > 1) return best;
+        if (isFirstLead && bestP === 103 && arr.length > 1) return idx;
+        return p > bestP ? idx : best;
+      }, 0);
     }
 
     const card = state.botHand.splice(chosenIdx, 1)[0];
     const oppCardEl = elOppHand.children[0];
+    playSound('card');
     if (oppCardEl && elPlayedThem) {
       const start = oppCardEl.getBoundingClientRect();
       const dest = elPlayedThem.getBoundingClientRect();
@@ -593,7 +691,8 @@
     if (state.playedUs && state.playedThem) {
       state.locked = true;
       render();
-      setTimeout(resolveRound, 900);
+      clearTimeout(roundResolveTimer);
+      roundResolveTimer = setTimeout(resolveRound, 900);
     } else {
       state.turn = state.turn === 'us' ? 'them' : 'us';
       render();
@@ -611,31 +710,45 @@
     if (pUs > pThem) winner = 'us';
     else if (pThem > pUs) winner = 'them';
 
-    state.roundResults.push(winner);
-    state.playedUs = null;
-    state.playedThem = null;
-
-    if (winner === 'us') log('Você venceu esta rodada!');
-    else if (winner === 'them') log('O Bot venceu esta rodada!');
-    else log('Rodada empatada (cangou)!');
-
-    const handWinner = checkHandWinner();
-    if (handWinner) {
-      finishHand(handWinner);
-      return;
+    // Highlight round winner before clearing table
+    if (winner === 'us') {
+      elPlayedUs.classList.add('round-winner');
+      elPlayedThem.classList.add('round-loser');
+    } else if (winner === 'them') {
+      elPlayedThem.classList.add('round-winner');
+      elPlayedUs.classList.add('round-loser');
     }
 
-    state.roundIndex += 1;
-    if (winner !== 'tie') {
-      state.turn = winner;
-    } else {
-      state.turn = state.dealer === 'us' ? 'them' : 'us';
-    }
-    state.locked = false;
-    render();
-    if (state.turn === 'them') {
-      scheduleBotTurn();
-    }
+    roundResolveTimer = setTimeout(() => {
+      elPlayedUs.classList.remove('round-winner', 'round-loser');
+      elPlayedThem.classList.remove('round-winner', 'round-loser');
+
+      state.roundResults.push(winner);
+      state.playedUs = null;
+      state.playedThem = null;
+
+      if (winner === 'us') log('Você venceu esta rodada!');
+      else if (winner === 'them') log('O Bot venceu esta rodada!');
+      else log('Rodada empatada (cangou)!');
+
+      const handWinner = checkHandWinner();
+      if (handWinner) {
+        finishHand(handWinner);
+        return;
+      }
+
+      state.roundIndex += 1;
+      if (winner !== 'tie') {
+        state.turn = winner;
+      } else {
+        state.turn = state.dealer === 'us' ? 'them' : 'us';
+      }
+      state.locked = false;
+      render();
+      if (state.turn === 'them') {
+        scheduleBotTurn();
+      }
+    }, 650);
   }
 
   function checkHandWinner() {
@@ -663,15 +776,20 @@
     state.locked = true;
     if (winner === 'us') {
       state.scoreUs += state.handValue;
+      playSound('win');
       showBanner(`VOCÊ GANHOU +${state.handValue}!`, 1600);
       log(`Você ganhou a mão e marcou ${state.handValue} ponto(s)!`);
+      botMaybeReact(['emoji_chorando.png', 'emoji_nao_acreditando.png']);
     } else {
       state.scoreThem += state.handValue;
+      playSound('lose');
       showBanner(`BOT GANHOU +${state.handValue}!`, 1600);
       log(`O Bot ganhou a mão e marcou ${state.handValue} ponto(s)!`);
+      botMaybeReact(['emoji_rindo.png', 'emoji_oculos.png']);
     }
     render();
-    setTimeout(startNewHand, 1800);
+    clearTimeout(newHandTimer);
+    newHandTimer = setTimeout(startNewHand, 1800);
   }
 
   // Betting Handlers
@@ -685,13 +803,30 @@
     const betVal = BET_STEPS[nextIdx];
     state.pendingBet = { value: betVal, by: 'us' };
     state.lastBettor = 'us';
+    playSound('truco');
     showBanner(`VOCÊ PEDIU ${BET_NAMES[betVal]}!`, 1200);
     log(`Você pediu ${BET_NAMES[betVal]}! Aguardando resposta do Bot...`);
     render();
 
-    setTimeout(() => {
+    clearTimeout(botBetTimer);
+    botBetTimer = setTimeout(() => {
       const avgPower =
         state.botHand.reduce((sum, c) => sum + getCardPower(c), 0) / Math.max(1, state.botHand.length);
+      const maxPower = Math.max(...state.botHand.map(getCardPower));
+      const raiseIdx = BET_STEPS.indexOf(betVal) + 1;
+      const canRaise = raiseIdx < BET_STEPS.length && (maxPower >= 101 || avgPower >= 10.5) && Math.random() < 0.4;
+      if (canRaise) {
+        const raiseVal = BET_STEPS[raiseIdx];
+        state.handValue = betVal;
+        state.pendingBet = { value: raiseVal, by: 'them' };
+        state.lastBettor = 'them';
+        playSound('truco');
+        showBanner(`BOT PEDIU ${BET_NAMES[raiseVal]}!`, 1500);
+        log(`O Bot aceitou e pediu ${BET_NAMES[raiseVal]} (${raiseVal} pontos)!`);
+        botMaybeReact(['emoji_vai_encarar.png', 'emoji_duvido.png']);
+        render();
+        return;
+      }
       const accepts = avgPower >= 7 || Math.random() < 0.45;
       if (accepts) {
         state.handValue = betVal;
@@ -785,14 +920,7 @@
       elLobbyModal.classList.remove('hidden');
       return;
     }
-    const elSplash = document.getElementById('splash-screen');
-  if (elSplash) {
-    window.addEventListener('load', () => {
-      setTimeout(() => elSplash.classList.add('fade-out'), 1800);
-    });
-  }
-
-  startNewMatch();
+    startNewMatch();
   });
   // Dark Mode switch (default ON)
   const isSavedDark = localStorage.getItem('truco-dark-mode') !== '0';
@@ -959,16 +1087,12 @@
 
   // Lobby & Socket.io Events
   btnPlayBot.addEventListener('click', () => {
+    if (state.mode === 'online' && socket) {
+      socket.emit('leave_room');
+    }
     state.mode = 'bot';
     elLobbyModal.classList.add('hidden');
-    const elSplash = document.getElementById('splash-screen');
-  if (elSplash) {
-    window.addEventListener('load', () => {
-      setTimeout(() => elSplash.classList.add('fade-out'), 1800);
-    });
-  }
-
-  startNewMatch();
+    startNewMatch();
   });
 
   if (socket) {
@@ -993,8 +1117,17 @@
       socket.emit('join_room', { code, name: getPlayerName() });
     });
 
-    btnCopyInvite.addEventListener('click', () => {
-      navigator.clipboard?.writeText(inputInviteLink.value);
+    btnCopyInvite.addEventListener('click', async () => {
+      const url = inputInviteLink.value;
+      if (navigator.share) {
+        try {
+          await navigator.share({ title: 'Trucou - Convite', text: 'Vem jogar Truco Paulista comigo!', url });
+          return;
+        } catch {
+          // Fallback to clipboard if user cancels or share fails
+        }
+      }
+      navigator.clipboard?.writeText(url);
       btnCopyInvite.textContent = 'Copiado!';
       setTimeout(() => (btnCopyInvite.textContent = 'Copiar'), 1500);
     });
@@ -1021,16 +1154,24 @@
     socket.on('game_state', (s) => {
       state.mode = 'online';
       Object.assign(state, s);
+      if (s.locked === undefined) state.locked = false;
       if (s.log) log(s.log);
       render();
     });
 
     socket.on('banner', ({ text, duration }) => {
       showBanner(text, duration);
-      if (text.includes('VOCÊ GANHOU') || text.includes('VENCEU')) {
-        launchConfetti(45);
+    });
+
+    socket.on('match_over', ({ winner }) => {
+      if (winner === 'us') {
+        playSound('win');
+        launchConfetti(90);
         launchVictoryImages();
+      } else {
+        playSound('lose');
       }
+      showVictoryModal(winner);
     });
 
     socket.on('reaction', ({ from, file }) => {
@@ -1063,12 +1204,51 @@
     btnJoinRoom.disabled = true;
   }
 
+  const hasSalaParam = new URLSearchParams(window.location.search).has('sala');
   const elSplash = document.getElementById('splash-screen');
   if (elSplash) {
-    window.addEventListener('load', () => {
-      setTimeout(() => elSplash.classList.add('fade-out'), 1800);
-    });
+    if (hasSalaParam) {
+      elSplash.classList.add('fade-out');
+    } else {
+      window.addEventListener('load', () => {
+        setTimeout(() => elSplash.classList.add('fade-out'), 1800);
+      });
+    }
   }
 
-  startNewMatch();
+  // Keyboard shortcuts: Esc to close modals/menus, 1/2/3 to play cards
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      if (elRulesModal && !elRulesModal.classList.contains('hidden')) {
+        elRulesModal.classList.add('hidden');
+      } else if (elLobbyModal && !elLobbyModal.classList.contains('hidden')) {
+        elLobbyModal.classList.add('hidden');
+      } else if (elVictoryModal && !elVictoryModal.classList.contains('hidden')) {
+        elVictoryModal.classList.add('hidden');
+      }
+      if (elTopbarActions) elTopbarActions.classList.remove('open');
+      if (elLogSidebar) elLogSidebar.classList.remove('open');
+      return;
+    }
+
+    if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT')) {
+      return;
+    }
+    const modalOpen =
+      (elRulesModal && !elRulesModal.classList.contains('hidden')) ||
+      (elLobbyModal && !elLobbyModal.classList.contains('hidden')) ||
+      (elVictoryModal && !elVictoryModal.classList.contains('hidden'));
+    if (modalOpen) return;
+
+    if (e.key === '1' || e.key === '2' || e.key === '3') {
+      const idx = Number(e.key) - 1;
+      if (state.turn === 'us' && !state.locked && !state.pendingBet && idx < state.playerHand.length) {
+        playCard(idx);
+      }
+    }
+  });
+
+  if (!hasSalaParam) {
+    startNewMatch();
+  }
 })();
