@@ -73,6 +73,10 @@
           <button id="btn-rules" class="btn btn-ghost" title="Regras">Regras</button>
           <button id="btn-new-game" class="btn btn-ghost">Novo Jogo</button>
           <button id="btn-test-win" class="btn btn-ghost">Testar Vitória</button>
+          <div class="menu-divider"></div>
+          <div class="menu-footer">
+            <a href="https://gambit.tec.br" target="_blank" rel="noopener noreferrer" class="footer-link">Gambit</a>
+          </div>
         </div>
       </div>
     </header>
@@ -86,7 +90,10 @@
         <p><strong>Objetivo:</strong> 12 tentos (melhor de 3)</p>
       </aside>
       <aside class="log-sidebar" aria-label="Log da jogada">
-        <h3>Histórico</h3>
+        <div class="log-sidebar-header">
+          <h3>Histórico</h3>
+          <button id="btn-close-history" type="button" class="btn-close-reactions btn-close-history" aria-label="Fechar histórico">✕</button>
+        </div>
         <div id="game-log" class="game-log-list">
           <div class="log-entry">Bem-vindo ao Trucou! Clique em uma carta para jogar.</div>
         </div>
@@ -106,15 +113,18 @@
 
       <!-- Center Table -->
       <section class="center-table">
-        <div class="deck-area">
-          <div class="card back deck-stack" title="Baralho">
-            <div class="card-back-pattern"></div>
+        <div class="deck-column">
+          <div class="deck-area">
+            <div class="card back deck-stack" title="Baralho">
+              <div class="card-back-pattern"></div>
+            </div>
+            <div class="vira-slot">
+              <span class="slot-label">VIRA</span>
+              <div id="vira-card" class="card-placeholder"></div>
+            </div>
+            <div class="manilha-hint" id="manilha-hint">Manilha: -</div>
           </div>
-          <div class="vira-slot">
-            <span class="slot-label">VIRA</span>
-            <div id="vira-card" class="card-placeholder"></div>
-          </div>
-          <div class="manilha-hint" id="manilha-hint">Manilha: -</div>
+          <button id="btn-history" type="button" class="btn btn-secondary btn-history-toggle">Histórico</button>
         </div>
 
         <div class="played-area">
@@ -225,7 +235,7 @@
   <div id="lobby-modal" class="modal">
     <div class="modal-content lobby-content">
       <div class="modal-header">
-        <h2>Trucou</h2>
+        <img src="logo_trucou.png?v=3" alt="Trucou" class="modal-logo" />
         <button id="btn-close-lobby" class="btn btn-ghost">✕</button>
       </div>
       <div class="modal-body">

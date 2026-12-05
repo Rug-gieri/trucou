@@ -78,6 +78,9 @@
   const btnQuickRules = document.getElementById('btn-quick-rules');
   const elQuickRulesPopover = document.getElementById('quick-rules-popover');
   const btnCloseQuickRules = document.getElementById('btn-close-quick-rules');
+  const btnHistory = document.getElementById('btn-history');
+  const btnCloseHistory = document.getElementById('btn-close-history');
+  const elLogSidebar = document.querySelector('.log-sidebar');
   const elReactionPicker = document.getElementById('reaction-picker');
   const elReactionGrid = document.getElementById('reaction-grid');
   const btnCloseReactions = document.getElementById('btn-close-reactions');
@@ -859,12 +862,24 @@
     elReactionPicker.classList.add('hidden');
   });
 
+  btnHistory.addEventListener('click', (e) => {
+    e.stopPropagation();
+    elLogSidebar.classList.toggle('open');
+  });
+
+  btnCloseHistory.addEventListener('click', () => {
+    elLogSidebar.classList.remove('open');
+  });
+
   document.addEventListener('click', (e) => {
     if (!elReactionPicker.contains(e.target) && !btnReact.contains(e.target)) {
       elReactionPicker.classList.add('hidden');
     }
     if (!elQuickRulesPopover.contains(e.target) && !btnQuickRules.contains(e.target)) {
       elQuickRulesPopover.classList.add('hidden');
+    }
+    if (elLogSidebar && !elLogSidebar.contains(e.target) && !btnHistory.contains(e.target)) {
+      elLogSidebar.classList.remove('open');
     }
   });
 

@@ -130,6 +130,13 @@ select {
   margin: 0.2rem 0;
 }
 
+.menu-footer {
+  text-align: center;
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  padding: 0.15rem 0;
+}
+
 .theme-select {
   background: rgba(255, 255, 255, 0.08);
   color: var(--text-light);
@@ -337,9 +344,30 @@ select {
 }
 
 @media (max-width: 1024px) {
-  .rules-sidebar,
-  .log-sidebar {
+  .rules-sidebar {
     display: none;
+  }
+
+  .btn-history-toggle {
+    display: inline-flex !important;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .log-sidebar {
+    display: none !important;
+    position: fixed !important;
+    left: 50% !important;
+    top: 50% !important;
+    right: auto !important;
+    transform: translate(-50%, -50%) !important;
+    width: min(88vw, 300px) !important;
+    z-index: 60 !important;
+    box-shadow: 0 18px 40px rgba(0, 0, 0, 0.7);
+  }
+
+  .log-sidebar.open {
+    display: flex !important;
   }
 }
 
@@ -363,6 +391,22 @@ select {
   flex-direction: column;
   gap: 0.45rem;
   z-index: 5;
+}
+
+.log-sidebar-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.btn-close-history {
+  display: none;
+}
+
+@media (max-width: 1024px) {
+  .btn-close-history {
+    display: inline-flex;
+  }
 }
 
 .log-sidebar h3 {
@@ -426,6 +470,19 @@ select {
   position: relative;
   margin: 0.75rem 0;
   flex-wrap: wrap;
+}
+
+.deck-column {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.btn-history-toggle {
+  display: none;
+  padding: 0.35rem 0.85rem;
+  font-size: 0.78rem;
 }
 
 .deck-area {
@@ -774,6 +831,13 @@ select {
   margin-bottom: 1rem;
 }
 
+.modal-logo {
+  height: 42px;
+  width: auto;
+  object-fit: contain;
+  display: block;
+}
+
 .modal-body {
   display: flex;
   flex-direction: column;
@@ -975,7 +1039,20 @@ select {
     margin: 0.4rem 0;
   }
 
-  .deck-area {
+  .deck-column {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.btn-history-toggle {
+  display: none;
+  padding: 0.35rem 0.85rem;
+  font-size: 0.78rem;
+}
+
+.deck-area {
     padding: 0.45rem 0.65rem;
     gap: 0.55rem;
   }
