@@ -4,7 +4,9 @@
   "description": "Truco Paulista 1v1 online com Socket.io e modo contra Bot",
   "main": "server.js",
   "scripts": {
-    "start": "node server.js"
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "test": "node --test tests/*.test.js"
   },
   "dependencies": {
     "express": "^4.21.2",
