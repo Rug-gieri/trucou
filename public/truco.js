@@ -627,7 +627,7 @@
       playSound('truco');
       showBanner(`BOT PEDIU ${BET_NAMES[betVal]}!`, 1500);
       log(`O Bot pediu ${BET_NAMES[betVal]} (${betVal} pontos). Você aceita?`);
-      botMaybeReact(['emoji_duvido.png', 'emoji_vai_encarar.png']);
+      botMaybeReact(['hehe.jpg', 'hmmm.jpg']);
       render();
       return;
     }
@@ -779,13 +779,13 @@
       playSound('win');
       showBanner(`VOCÊ GANHOU +${state.handValue}!`, 1600);
       log(`Você ganhou a mão e marcou ${state.handValue} ponto(s)!`);
-      botMaybeReact(['emoji_chorando.png', 'emoji_nao_acreditando.png']);
+      botMaybeReact(['whyyyy.jpg', 'what.jpg']);
     } else {
       state.scoreThem += state.handValue;
       playSound('lose');
       showBanner(`BOT GANHOU +${state.handValue}!`, 1600);
       log(`O Bot ganhou a mão e marcou ${state.handValue} ponto(s)!`);
-      botMaybeReact(['emoji_rindo.png', 'emoji_oculos.png']);
+      botMaybeReact(['yaaaaaaaaaaa.jpg', 'nicemf.jpg']);
     }
     render();
     clearTimeout(newHandTimer);
@@ -823,7 +823,7 @@
         playSound('truco');
         showBanner(`BOT PEDIU ${BET_NAMES[raiseVal]}!`, 1500);
         log(`O Bot aceitou e pediu ${BET_NAMES[raiseVal]} (${raiseVal} pontos)!`);
-        botMaybeReact(['emoji_vai_encarar.png', 'emoji_duvido.png']);
+        botMaybeReact(['hehe.jpg', 'hmmm.jpg']);
         render();
         return;
       }
