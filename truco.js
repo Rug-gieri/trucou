@@ -67,7 +67,6 @@
   const btnRaise = document.getElementById('btn-raise');
   const btnFold = document.getElementById('btn-fold');
   const btnNewGame = document.getElementById('btn-new-game');
-  const btnTestWin = document.getElementById('btn-test-win');
   const toggleDarkMode = document.getElementById('toggle-dark-mode');
   const selectTheme = document.getElementById('select-theme');
   const selectCardBack = document.getElementById('select-card-back');
@@ -704,14 +703,6 @@
   btnCover.addEventListener('click', () => {
     state.coverNext = !state.coverNext;
     render();
-  });
-
-  btnTestWin.addEventListener('click', () => {
-    elTopbarActions.classList.remove('open');
-    showBanner('VOCÊ VENCEU A QUEDA!', 2400);
-    launchConfetti(90);
-    launchVictoryImages();
-    showVictoryModal('us');
   });
 
   btnNewGame.addEventListener('click', () => {
