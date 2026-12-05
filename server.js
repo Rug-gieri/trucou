@@ -56,6 +56,7 @@ function createRoomState(code) {
   return {
     code,
     players: [], // [socketId0, socketId1]
+    names: ['Jogador 1', 'Jogador 2'],
     scores: [0, 0],
     quedas: [0, 0],
     dealer: 1,
@@ -86,6 +87,8 @@ function emitState(room, extra = {}) {
     io.to(socketId).emit('game_state', {
       scoreUs: room.scores[idx],
       scoreThem: room.scores[oppIdx],
+      myName: room.names[idx],
+      oppName: room.names[oppIdx],
       quedasUs: room.quedas[idx],
       quedasThem: room.quedas[oppIdx],
       handValue: room.handValue,
@@ -185,9 +188,11 @@ function finishHand(room, winnerIdx, reason = '') {
 }
 
 io.on('connection', (socket) => {
-  socket.on('create_room', () => {
+  socket.on('create_room', (payload = {}) => {
     const code = generateRoomCode();
     const room = createRoomState(code);
+    const cleanName = String(payload.name || '').trim().slice(0, 18);
+    if (cleanName) room.names[0] = cleanName;
     room.players.push(socket.id);
     rooms.set(code, room);
     socket.join(code);
@@ -195,7 +200,7 @@ io.on('connection', (socket) => {
     socket.emit('room_created', { code });
   });
 
-  socket.on('join_room', ({ code }) => {
+  socket.on('join_room', ({ code, name } = {}) => {
     const cleanCode = String(code || '').trim().toUpperCase();
     const room = rooms.get(cleanCode);
     if (!room) {
@@ -206,6 +211,8 @@ io.on('connection', (socket) => {
       socket.emit('room_error', { message: 'Esta sala já está cheia.' });
       return;
     }
+    const cleanName = String(name || '').trim().slice(0, 18);
+    if (cleanName) room.names[1] = cleanName;
     room.players.push(socket.id);
     socket.join(cleanCode);
     socket.data.roomCode = cleanCode;

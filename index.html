@@ -3,23 +3,26 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Truco Paulista Online</title>
+  <title>Trucou</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="styles.css?v=2" />
 </head>
 <body>
   <div class="app">
     <header class="topbar">
       <div class="brand">
-        <img src="logo_trucou.png" alt="Truco" class="brand-logo" />
+        <img src="logo_trucou.png?v=3" alt="Trucou" class="brand-logo" />
       </div>
       <div class="scoreboard">
         <div class="score-box us">
-          <span class="label">NÓS</span>
+          <span class="label">VOCÊ</span>
           <span id="score-us" class="points">0</span>
           <span class="quedas">Quedas: <strong id="quedas-us">0</strong></span>
         </div>
         <div class="round-info">
-          <div class="hand-value">Vale <strong id="hand-value">1</strong></div>
+          <div class="hand-value">Valendo <strong id="hand-value">1</strong></div>
           <div class="round-dots" id="round-dots">
             <span class="dot" data-round="0"></span>
             <span class="dot" data-round="1"></span>
@@ -27,14 +30,14 @@
           </div>
         </div>
         <div class="score-box them">
-          <span id="them-label" class="label">ELES (Bot)</span>
+          <span id="them-label" class="label">BOT</span>
           <span id="score-them" class="points">0</span>
           <span class="quedas">Quedas: <strong id="quedas-them">0</strong></span>
         </div>
       </div>
       <div class="topbar-menu-wrapper">
         <button id="btn-menu" class="btn btn-ghost btn-menu-toggle" title="Opções" aria-label="Abrir opções">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
         </button>
         <div id="topbar-actions" class="topbar-actions">
           <label class="menu-row switch-row" for="toggle-dark-mode">
@@ -49,20 +52,45 @@
             <select id="select-theme" class="theme-select">
               <option value="default">Verde Clássico</option>
               <option value="rosa">Rosa</option>
+              <option value="rosa-pinterest">Rosa Pinterest</option>
               <option value="roxo">Roxo</option>
               <option value="verde-escuro">Verde Escuro</option>
               <option value="azul-escuro">Azul Escuro</option>
+            </select>
+          </div>
+          <div class="menu-row select-row">
+            <label for="select-card-back">Carta</label>
+            <select id="select-card-back" class="theme-select">
+              <option value="azul">Azul Clássico</option>
+              <option value="vermelho">Vermelho</option>
+              <option value="preto">Preto &amp; Cinza</option>
+              <option value="verde">Verde</option>
+              <option value="rosa-pinterest">Rosa Pinterest</option>
             </select>
           </div>
           <div class="menu-divider"></div>
           <button id="btn-lobby" class="btn btn-ghost">Modo / Sala</button>
           <button id="btn-rules" class="btn btn-ghost" title="Regras">Regras</button>
           <button id="btn-new-game" class="btn btn-ghost">Novo Jogo</button>
+          <button id="btn-test-win" class="btn btn-ghost">Testar Vitória</button>
         </div>
       </div>
     </header>
 
     <main class="table-felt">
+      <aside class="rules-sidebar" aria-label="Resumo das regras">
+        <h3>Regras Rápidas</h3>
+        <p><strong>Ordem:</strong> 4, 5, 6, 7, Q, J, K, A, 2, 3</p>
+        <p><strong>Manilhas:</strong> ♣ &gt; ♥ &gt; ♠ &gt; ♦</p>
+        <p><strong>Apostas:</strong> Truco (3), 6, 9, 12</p>
+        <p><strong>Objetivo:</strong> 12 tentos (melhor de 3)</p>
+      </aside>
+      <aside class="log-sidebar" aria-label="Log da jogada">
+        <h3>Histórico</h3>
+        <div id="game-log" class="game-log-list">
+          <div class="log-entry">Bem-vindo ao Trucou! Clique em uma carta para jogar.</div>
+        </div>
+      </aside>
       <!-- Opponent Area -->
       <section class="player-area opponent-area">
         <div class="player-tag">
@@ -91,11 +119,11 @@
 
         <div class="played-area">
           <div class="played-slot">
-            <span class="slot-label">Oponente</span>
+            <span id="slot-label-them" class="slot-label">Oponente</span>
             <div id="played-them" class="card-slot"></div>
           </div>
           <div class="played-slot">
-            <span class="slot-label">Você</span>
+            <span id="slot-label-us" class="slot-label">Você</span>
             <div id="played-us" class="card-slot"></div>
           </div>
         </div>
@@ -107,18 +135,24 @@
       <section class="player-area user-area">
         <div id="player-hand" class="hand player-hand"></div>
         <div class="controls-bar">
-          <div class="player-tag">
-            <span class="avatar" aria-hidden="true">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
-            </span>
-            <span>Você</span>
-            <span id="player-status" class="status-pill"></span>
-            <div id="reaction-us" class="reaction-bubble hidden"></div>
-          </div>
           <div class="reaction-wrapper">
+            <div id="reaction-us" class="reaction-bubble hidden"></div>
             <button id="btn-react" class="btn btn-secondary" title="Enviar reação" aria-label="Enviar reação">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><line x1="9" y1="9" x2="9.01" y2="9"/><line x1="15" y1="9" x2="15.01" y2="9"/></svg>
             </button>
+            <button id="btn-quick-rules" class="btn btn-secondary btn-quick-rules" title="Regras rápidas" aria-label="Regras rápidas">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+            </button>
+            <div id="quick-rules-popover" class="quick-rules-popover hidden">
+              <div class="reaction-picker-header">
+                <span>Regras Rápidas</span>
+                <button id="btn-close-quick-rules" type="button" class="btn-close-reactions" aria-label="Fechar regras">✕</button>
+              </div>
+              <p><strong>Ordem:</strong> 4, 5, 6, 7, Q, J, K, A, 2, 3</p>
+              <p><strong>Manilhas:</strong> ♣ &gt; ♥ &gt; ♠ &gt; ♦</p>
+              <p><strong>Apostas:</strong> Truco (3), 6, 9, 12</p>
+              <p><strong>Objetivo:</strong> 12 tentos (melhor de 3)</p>
+            </div>
             <div id="reaction-picker" class="reaction-picker hidden">
               <div class="reaction-picker-header">
                 <span>Reações</span>
@@ -143,15 +177,35 @@
     </main>
 
     <footer class="log-bar">
-      <div id="game-log" class="game-log">Bem-vindo ao Truco Paulista! Clique em uma carta para jogar.</div>
+      <div class="footer-copy">© 2026 Trucou • Todos os direitos reservados • <a href="https://gambit.tec.br" target="_blank" rel="noopener noreferrer" class="footer-link">Gambit</a></div>
     </footer>
+  </div>
+
+  <!-- Victory Modal -->
+  <div id="victory-modal" class="modal hidden">
+    <div class="modal-content victory-modal-content">
+      <div class="victory-vs">
+        <div class="victory-side winner">
+          <img src="react%20trucou/yeiy.jpg" alt="O Fera" class="victory-avatar" />
+          <span class="victory-title">O Fera</span>
+          <span id="victory-winner-label" class="victory-sub">Venceu!</span>
+        </div>
+        <div class="victory-x">VS</div>
+        <div class="victory-side loser">
+          <img src="react%20trucou/whyyyy.jpg" alt="O Pato" class="victory-avatar" />
+          <span class="victory-title">O Pato</span>
+          <span id="victory-loser-label" class="victory-sub">Ficou no pato!</span>
+        </div>
+      </div>
+      <button id="btn-play-again" class="btn btn-truco btn-full">Jogar Novamente</button>
+    </div>
   </div>
 
   <!-- Rules Modal -->
   <div id="rules-modal" class="modal hidden">
     <div class="modal-content">
       <div class="modal-header">
-        <h2>Regras do Truco Paulista</h2>
+        <h2>Regras do Trucou</h2>
         <button id="btn-close-rules" class="btn btn-ghost">✕</button>
       </div>
       <div class="modal-body">
@@ -171,10 +225,11 @@
   <div id="lobby-modal" class="modal">
     <div class="modal-content lobby-content">
       <div class="modal-header">
-        <h2>Truco Paulista</h2>
+        <h2>Trucou</h2>
         <button id="btn-close-lobby" class="btn btn-ghost">✕</button>
       </div>
       <div class="modal-body">
+        <input id="input-player-name" class="lobby-name-input" type="text" placeholder="Seu nome (ex: Rafael)" maxlength="18" />
         <button id="btn-play-bot" class="btn btn-truco btn-full">Jogar contra Bot (Offline)</button>
         <div class="divider">ou</div>
         <button id="btn-create-room" class="btn btn-accept btn-full">Criar Sala Online 1v1</button>

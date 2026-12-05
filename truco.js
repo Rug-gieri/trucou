@@ -55,6 +55,8 @@
   const elOppStatus = document.getElementById('opp-status');
   const elThemLabel = document.getElementById('them-label');
   const elOppName = document.getElementById('opp-name');
+  const elSlotLabelThem = document.getElementById('slot-label-them');
+  const elSlotLabelUs = document.getElementById('slot-label-us');
 
   const elActionButtons = document.getElementById('action-buttons');
   const elResponseButtons = document.getElementById('response-buttons');
@@ -65,12 +67,17 @@
   const btnRaise = document.getElementById('btn-raise');
   const btnFold = document.getElementById('btn-fold');
   const btnNewGame = document.getElementById('btn-new-game');
+  const btnTestWin = document.getElementById('btn-test-win');
   const toggleDarkMode = document.getElementById('toggle-dark-mode');
   const selectTheme = document.getElementById('select-theme');
+  const selectCardBack = document.getElementById('select-card-back');
   const btnLobby = document.getElementById('btn-lobby');
   const btnMenu = document.getElementById('btn-menu');
   const elTopbarActions = document.getElementById('topbar-actions');
   const btnReact = document.getElementById('btn-react');
+  const btnQuickRules = document.getElementById('btn-quick-rules');
+  const elQuickRulesPopover = document.getElementById('quick-rules-popover');
+  const btnCloseQuickRules = document.getElementById('btn-close-quick-rules');
   const elReactionPicker = document.getElementById('reaction-picker');
   const elReactionGrid = document.getElementById('reaction-grid');
   const btnCloseReactions = document.getElementById('btn-close-reactions');
@@ -79,6 +86,10 @@
   const btnRules = document.getElementById('btn-rules');
   const btnCloseRules = document.getElementById('btn-close-rules');
   const elRulesModal = document.getElementById('rules-modal');
+  const elVictoryModal = document.getElementById('victory-modal');
+  const elVictoryWinnerLabel = document.getElementById('victory-winner-label');
+  const elVictoryLoserLabel = document.getElementById('victory-loser-label');
+  const btnPlayAgain = document.getElementById('btn-play-again');
 
   // Lobby DOM
   const elLobbyModal = document.getElementById('lobby-modal');
@@ -87,6 +98,7 @@
   const btnCreateRoom = document.getElementById('btn-create-room');
   const btnJoinRoom = document.getElementById('btn-join-room');
   const inputRoomCode = document.getElementById('input-room-code');
+  const inputPlayerName = document.getElementById('input-player-name');
   const elLobbyWaiting = document.getElementById('lobby-waiting');
   const inputInviteLink = document.getElementById('invite-link');
   const btnCopyInvite = document.getElementById('btn-copy-invite');
@@ -95,14 +107,101 @@
   const socket = typeof io === 'function' ? io() : null;
 
   function log(msg) {
-    elLog.textContent = msg;
+    if (!elLog) return;
+    const entry = document.createElement('div');
+    entry.className = 'log-entry';
+    entry.textContent = msg;
+    elLog.prepend(entry);
+    elLog.scrollTop = 0;
+    while (elLog.children.length > 20) {
+      elLog.lastChild.remove();
+    }
   }
 
+  function launchConfetti(count = 70) {
+    const canvas = document.createElement('canvas');
+    canvas.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:100;';
+    document.body.appendChild(canvas);
+    const ctx = canvas.getContext('2d');
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+
+    const colors = ['#f5c542', '#3b82f6', '#22c55e', '#ef4444', '#a855f7', '#ec4899'];
+    const pieces = Array.from({ length: count }, () => ({
+      x: Math.random() * canvas.width,
+      y: -20 - Math.random() * 120,
+      w: 6 + Math.random() * 6,
+      h: 8 + Math.random() * 8,
+      vx: (Math.random() - 0.5) * 4,
+      vy: 3 + Math.random() * 4,
+      rot: Math.random() * Math.PI * 2,
+      vRot: (Math.random() - 0.5) * 0.2,
+      color: colors[Math.floor(Math.random() * colors.length)],
+    }));
+
+    let frame = 0;
+    function tick() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      pieces.forEach((p) => {
+        p.x += p.vx;
+        p.y += p.vy;
+        p.rot += p.vRot;
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.rot);
+        ctx.fillStyle = p.color;
+        ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+        ctx.restore();
+      });
+      frame += 1;
+      if (frame < 130) {
+        requestAnimationFrame(tick);
+      } else {
+        canvas.remove();
+      }
+    }
+    requestAnimationFrame(tick);
+  }
+
+  function launchVictoryImages() {
+    const imgs = ['yeiy.jpg', 'yaaaaaaaaaaa.jpg', 'hehe.jpg', 'hihhi.jpg', 'nicemf.jpg', 'lub_lub.jpg'];
+    imgs.forEach((file, i) => {
+      setTimeout(() => {
+        const img = document.createElement('img');
+        img.src = `react%20trucou/${encodeURIComponent(file)}`;
+        img.className = 'victory-img';
+        img.style.left = `${10 + Math.random() * 75}vw`;
+        document.body.appendChild(img);
+        setTimeout(() => img.remove(), 2300);
+      }, i * 140);
+    });
+  }
+
+  function showVictoryModal(winner) {
+    const oppLabel = state.mode === 'online' ? 'Oponente' : 'Botão';
+    if (winner === 'us') {
+      elVictoryWinnerLabel.textContent = 'Você venceu!';
+      elVictoryLoserLabel.textContent = `${oppLabel} ficou no pato!`;
+    } else {
+      elVictoryWinnerLabel.textContent = `${oppLabel} venceu!`;
+      elVictoryLoserLabel.textContent = 'Você ficou no pato!';
+    }
+    elVictoryModal.classList.remove('hidden');
+  }
+
+  btnPlayAgain.addEventListener('click', () => {
+    elVictoryModal.classList.add('hidden');
+    if (state.mode === 'bot') {
+      startNewMatch();
+    }
+  });
+  let bannerTimer = null;
   function showBanner(text, duration = 1400) {
     elBanner.textContent = text;
     elBanner.classList.remove('hidden');
+    clearTimeout(bannerTimer);
     if (duration > 0) {
-      setTimeout(() => elBanner.classList.add('hidden'), duration);
+      bannerTimer = setTimeout(() => elBanner.classList.add('hidden'), duration);
     }
   }
 
@@ -149,7 +248,7 @@
     `;
 
     if (playable) {
-      div.addEventListener('click', () => handlePlayerCardClick(index));
+      div.addEventListener('click', () => handlePlayerCardClick(index, div));
     }
     return div;
   }
@@ -207,9 +306,11 @@
 
     // Status pills & opponent labels
     const isOnline = state.mode === 'online';
-    elThemLabel.textContent = isOnline ? 'OPONENTE' : 'ELES (Bot)';
-    elOppName.textContent = isOnline ? 'Oponente' : 'Botão (Oponente)';
-    elPlayerStatus.textContent = state.turn === 'us' && !state.locked ? 'Sua vez' : '';
+    elThemLabel.textContent = isOnline ? (state.oppName || 'OPONENTE').toUpperCase() : 'BOT';
+    elOppName.textContent = isOnline ? state.oppName || 'Oponente' : 'Botão (Oponente)';
+    elSlotLabelThem.textContent = isOnline ? state.oppName || 'Oponente' : 'Oponente';
+    elSlotLabelUs.textContent = isOnline ? state.myName || 'Você' : 'Você';
+    if (elPlayerStatus) elPlayerStatus.textContent = state.turn === 'us' && !state.locked ? 'Sua vez' : '';
     elOppStatus.textContent = state.turn === 'them' && !state.locked ? (isOnline ? 'Jogando...' : 'Pensando...') : '';
 
     // Cover button
@@ -261,9 +362,13 @@
       if (state.scoreUs >= 12) {
         state.quedasUs += 1;
         showBanner('VOCÊ VENCEU A QUEDA!', 2400);
+        launchConfetti(90);
+        launchVictoryImages();
+        showVictoryModal('us');
       } else {
         state.quedasThem += 1;
         showBanner('O BOT VENCEU A QUEDA!', 2400);
+        showVictoryModal('them');
       }
       state.scoreUs = 0;
       state.scoreThem = 0;
@@ -307,21 +412,36 @@
     }
   }
 
-  function handlePlayerCardClick(index) {
+  function handlePlayerCardClick(index, cardEl) {
     if (state.locked || state.turn !== 'us' || state.pendingBet) return;
-    if (state.mode === 'online') {
-      socket.emit('play_card', { index, cover: state.coverNext });
+    state.locked = true;
+    if (cardEl && elPlayedUs) {
+      const start = cardEl.getBoundingClientRect();
+      const dest = elPlayedUs.getBoundingClientRect();
+      const dx = dest.left - start.left;
+      const dy = dest.top - start.top;
+      cardEl.style.zIndex = '50';
+      cardEl.style.pointerEvents = 'none';
+      cardEl.style.transition = 'transform 0.42s cubic-bezier(0.22, 1, 0.36, 1)';
+      cardEl.style.transform = `translate(${dx}px, ${dy}px)`;
+    }
+    setTimeout(() => {
+      if (state.mode === 'online') {
+        state.locked = false;
+        socket.emit('play_card', { index, cover: state.coverNext });
+        state.coverNext = false;
+        return;
+      }
+      const card = state.playerHand.splice(index, 1)[0];
+      if (state.coverNext && state.roundIndex > 0) {
+        card.hidden = true;
+      }
       state.coverNext = false;
-      return;
-    }
-    const card = state.playerHand.splice(index, 1)[0];
-    if (state.coverNext && state.roundIndex > 0) {
-      card.hidden = true;
-    }
-    state.coverNext = false;
-    state.playedUs = card;
-    log(`Você jogou ${card.hidden ? 'uma carta coberta' : `${card.rank}${card.suit.symbol}`}.`);
-    advanceTurn();
+      state.playedUs = card;
+      state.locked = false;
+      log(`Você jogou ${card.hidden ? 'uma carta coberta' : `${card.rank}${card.suit.symbol}`}.`);
+      advanceTurn();
+    }, 420);
   }
 
   function scheduleBotTurn() {
@@ -378,9 +498,27 @@
     }
 
     const card = state.botHand.splice(chosenIdx, 1)[0];
-    state.playedThem = card;
-    log(`Bot jogou ${card.rank}${card.suit.symbol}.`);
-    advanceTurn();
+    const oppCardEl = elOppHand.children[0];
+    if (oppCardEl && elPlayedThem) {
+      const start = oppCardEl.getBoundingClientRect();
+      const dest = elPlayedThem.getBoundingClientRect();
+      const dx = dest.left - start.left;
+      const dy = dest.top - start.top;
+      oppCardEl.style.zIndex = '50';
+      oppCardEl.style.transition = 'transform 0.42s cubic-bezier(0.22, 1, 0.36, 1)';
+      oppCardEl.style.transform = `translate(${dx}px, ${dy}px)`;
+      state.locked = true;
+      setTimeout(() => {
+        state.locked = false;
+        state.playedThem = card;
+        log(`Bot jogou ${card.rank}${card.suit.symbol}.`);
+        advanceTurn();
+      }, 420);
+    } else {
+      state.playedThem = card;
+      log(`Bot jogou ${card.rank}${card.suit.symbol}.`);
+      advanceTurn();
+    }
   }
 
   function advanceTurn() {
@@ -563,6 +701,14 @@
     render();
   });
 
+  btnTestWin.addEventListener('click', () => {
+    elTopbarActions.classList.remove('open');
+    showBanner('VOCÊ VENCEU A QUEDA!', 2400);
+    launchConfetti(90);
+    launchVictoryImages();
+    showVictoryModal('us');
+  });
+
   btnNewGame.addEventListener('click', () => {
     elTopbarActions.classList.remove('open');
     if (state.mode === 'online') {
@@ -571,8 +717,8 @@
     }
     startNewMatch();
   });
-  // Dark Mode switch (independent)
-  const isSavedDark = localStorage.getItem('truco-dark-mode') === '1';
+  // Dark Mode switch (default ON)
+  const isSavedDark = localStorage.getItem('truco-dark-mode') !== '0';
   if (isSavedDark) {
     document.body.classList.add('dark-mode');
     toggleDarkMode.checked = true;
@@ -601,6 +747,19 @@
     applyTheme(selectTheme.value);
   });
 
+  // Card Back selector
+  function applyCardBack(backId) {
+    if (backId === 'azul') {
+      document.body.removeAttribute('data-card-back');
+    } else {
+      document.body.setAttribute('data-card-back', backId);
+    }
+    selectCardBack.value = backId;
+    localStorage.setItem('truco-card-back', backId);
+  }
+  applyCardBack(localStorage.getItem('truco-card-back') || 'azul');
+  selectCardBack.addEventListener('change', () => applyCardBack(selectCardBack.value));
+
   btnMenu.addEventListener('click', (e) => {
     e.stopPropagation();
     elTopbarActions.classList.toggle('open');
@@ -628,16 +787,25 @@
 
   // Reactions
   const REACTION_FILES = [
-    'actualy.png',
+    'actualy.jpg',
+    'dontdothat.png',
+    'dontsaythat.jpg',
+    'eeew.jpg',
     'goodbye.jpg',
+    'hehe.jpg',
     'hihhi.jpg',
-    'hmmm.png',
+    'hmmm.jpg',
+    'how.jpg',
+    'lastmoove.jpg',
     'lub_lub.jpg',
+    'me.jpg',
     'nah.jpg',
     'nicemf.jpg',
     'nothing.jpg',
     'shhh.jpg',
+    'sorry.jpg',
     'what.jpg',
+    'whyyyy.jpg',
     'yaaaaaaaaaaa.jpg',
     'yeiy.jpg',
   ];
@@ -648,7 +816,7 @@
     el.innerHTML = `<img src="react%20trucou/${encodeURIComponent(file)}" alt="Reação" />`;
     el.classList.remove('hidden');
     clearTimeout(reactionTimers[who]);
-    reactionTimers[who] = setTimeout(() => el.classList.add('hidden'), 4500);
+    reactionTimers[who] = setTimeout(() => el.classList.add('hidden'), 2500);
   }
 
   REACTION_FILES.forEach((file) => {
@@ -673,7 +841,18 @@
 
   btnReact.addEventListener('click', (e) => {
     e.stopPropagation();
+    elQuickRulesPopover.classList.add('hidden');
     elReactionPicker.classList.toggle('hidden');
+  });
+
+  btnQuickRules.addEventListener('click', (e) => {
+    e.stopPropagation();
+    elReactionPicker.classList.add('hidden');
+    elQuickRulesPopover.classList.toggle('hidden');
+  });
+
+  btnCloseQuickRules.addEventListener('click', () => {
+    elQuickRulesPopover.classList.add('hidden');
   });
 
   btnCloseReactions.addEventListener('click', () => {
@@ -683,6 +862,9 @@
   document.addEventListener('click', (e) => {
     if (!elReactionPicker.contains(e.target) && !btnReact.contains(e.target)) {
       elReactionPicker.classList.add('hidden');
+    }
+    if (!elQuickRulesPopover.contains(e.target) && !btnQuickRules.contains(e.target)) {
+      elQuickRulesPopover.classList.add('hidden');
     }
   });
 
@@ -694,16 +876,25 @@
   });
 
   if (socket) {
+    const savedName = localStorage.getItem('truco-player-name') || '';
+    if (savedName) inputPlayerName.value = savedName;
+
+    function getPlayerName() {
+      const name = inputPlayerName.value.trim().slice(0, 18);
+      if (name) localStorage.setItem('truco-player-name', name);
+      return name;
+    }
+
     btnCreateRoom.addEventListener('click', () => {
       elLobbyError.classList.add('hidden');
-      socket.emit('create_room');
+      socket.emit('create_room', { name: getPlayerName() });
     });
 
     btnJoinRoom.addEventListener('click', () => {
       elLobbyError.classList.add('hidden');
       const code = inputRoomCode.value.trim();
       if (!code) return;
-      socket.emit('join_room', { code });
+      socket.emit('join_room', { code, name: getPlayerName() });
     });
 
     btnCopyInvite.addEventListener('click', () => {
@@ -739,6 +930,10 @@
 
     socket.on('banner', ({ text, duration }) => {
       showBanner(text, duration);
+      if (text.includes('VOCÊ GANHOU') || text.includes('VENCEU')) {
+        launchConfetti(45);
+        launchVictoryImages();
+      }
     });
 
     socket.on('reaction', ({ from, file }) => {
@@ -754,7 +949,8 @@
     const salaParam = params.get('sala');
     if (salaParam) {
       inputRoomCode.value = salaParam;
-      socket.emit('join_room', { code: salaParam });
+      elLobbyModal.classList.remove('hidden');
+      inputPlayerName.focus();
     }
   } else {
     btnCreateRoom.disabled = true;
