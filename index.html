@@ -239,13 +239,14 @@
         <button id="btn-close-lobby" class="btn btn-ghost">✕</button>
       </div>
       <div class="modal-body">
+        <p id="lobby-invite-banner" class="lobby-invite-banner hidden"></p>
         <input id="input-player-name" class="lobby-name-input" type="text" placeholder="Seu nome (ex: Rafael)" maxlength="18" />
         <button id="btn-play-bot" class="btn btn-truco btn-full">Jogar contra Bot (Offline)</button>
-        <div class="divider">ou</div>
+        <div id="lobby-divider" class="divider">ou</div>
         <button id="btn-create-room" class="btn btn-accept btn-full">Criar Sala Online 1v1</button>
         <div class="join-row">
           <input id="input-room-code" type="text" placeholder="Código da sala (ex: A1B2C3)" maxlength="8" />
-          <button id="btn-join-room" class="btn btn-secondary">Entrar</button>
+          <button id="btn-join-room" class="btn btn-secondary">Entrar na Sala</button>
         </div>
         <div id="lobby-waiting" class="lobby-waiting hidden">
           <p>Sala criada! Envie o link abaixo para seu amigo:</p>

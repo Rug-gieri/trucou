@@ -102,6 +102,8 @@
   const btnJoinRoom = document.getElementById('btn-join-room');
   const inputRoomCode = document.getElementById('input-room-code');
   const inputPlayerName = document.getElementById('input-player-name');
+  const elLobbyInviteBanner = document.getElementById('lobby-invite-banner');
+  const elLobbyDivider = document.getElementById('lobby-divider');
   const elLobbyWaiting = document.getElementById('lobby-waiting');
   const inputInviteLink = document.getElementById('invite-link');
   const btnCopyInvite = document.getElementById('btn-copy-invite');
@@ -964,6 +966,13 @@
     const salaParam = params.get('sala');
     if (salaParam) {
       inputRoomCode.value = salaParam;
+      elLobbyInviteBanner.textContent = `Você foi convidado para a sala ${salaParam.toUpperCase()}`;
+      elLobbyInviteBanner.classList.remove('hidden');
+      btnPlayBot.classList.add('hidden');
+      elLobbyDivider.classList.add('hidden');
+      btnCreateRoom.classList.add('hidden');
+      btnJoinRoom.classList.remove('btn-secondary');
+      btnJoinRoom.classList.add('btn-accept');
       elLobbyModal.classList.remove('hidden');
       inputPlayerName.focus();
     }
