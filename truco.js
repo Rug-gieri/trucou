@@ -265,6 +265,44 @@
     return div;
   }
 
+  let lastDealtHandKey = '';
+
+  function animateDealCards() {
+    const deckEl = document.querySelector('.deck-stack') || elVira;
+    if (!deckEl) return;
+    const deckRect = deckEl.getBoundingClientRect();
+    const playerCards = Array.from(elPlayerHand.children);
+    const oppCards = Array.from(elOppHand.children);
+    const sequence = [];
+    const maxLen = Math.max(playerCards.length, oppCards.length);
+    for (let i = 0; i < maxLen; i++) {
+      if (playerCards[i]) sequence.push(playerCards[i]);
+      if (oppCards[i]) sequence.push(oppCards[i]);
+    }
+
+    sequence.forEach((cardEl, step) => {
+      const cardRect = cardEl.getBoundingClientRect();
+      const dx = deckRect.left + deckRect.width / 2 - (cardRect.left + cardRect.width / 2);
+      const dy = deckRect.top + deckRect.height / 2 - (cardRect.top + cardRect.height / 2);
+      const delay = step * 75;
+
+      cardEl.style.transition = 'none';
+      cardEl.style.transform = `translate(${dx}px, ${dy}px) scale(0.7) rotate(-8deg)`;
+      cardEl.style.opacity = '0';
+      cardEl.offsetHeight;
+
+      cardEl.style.transition = `transform 0.36s cubic-bezier(0.22, 1, 0.36, 1) ${delay}ms, opacity 0.18s ease-out ${delay}ms`;
+      cardEl.style.transform = '';
+      cardEl.style.opacity = '1';
+
+      setTimeout(() => {
+        cardEl.style.transition = '';
+        cardEl.style.transform = '';
+        cardEl.style.opacity = '';
+      }, delay + 380);
+    });
+  }
+
   function render() {
     elScoreUs.textContent = state.scoreUs;
     elScoreThem.textContent = state.scoreThem;
@@ -296,6 +334,7 @@
     // Player Hand
     elPlayerHand.innerHTML = '';
     const canPlay = !state.locked && state.turn === 'us' && !state.pendingBet;
+    elPlayerHand.classList.toggle('your-turn', canPlay);
     state.playerHand.forEach((card, idx) => {
       elPlayerHand.appendChild(
         createCardElement(card, {
@@ -305,6 +344,21 @@
         })
       );
     });
+
+    const isFullHand =
+      state.roundIndex === 0 &&
+      !state.playedUs &&
+      !state.playedThem &&
+      state.playerHand.length === 3 &&
+      oppCount === 3;
+    const handKey =
+      isFullHand && state.vira
+        ? `${state.vira.rank}${state.vira.suit}-${state.playerHand.map((c) => c.rank + c.suit).join(',')}`
+        : '';
+    if (isFullHand && handKey && handKey !== lastDealtHandKey) {
+      lastDealtHandKey = handKey;
+      animateDealCards();
+    }
 
     // Played Cards
     elPlayedUs.innerHTML = '';

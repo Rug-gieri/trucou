@@ -461,6 +461,45 @@ select {
   min-height: 126px;
 }
 
+.player-hand {
+  position: relative;
+  padding: 0.5rem 0.9rem;
+  border-radius: 16px;
+  transition: box-shadow 0.25s ease, background 0.25s ease;
+}
+
+.player-hand.your-turn {
+  background: rgba(250, 204, 21, 0.08);
+  box-shadow: 0 0 0 2px rgba(250, 204, 21, 0.55), 0 0 24px rgba(250, 204, 21, 0.22);
+  animation: yourTurnPulse 1.8s ease-in-out infinite;
+}
+
+.player-hand.your-turn::before {
+  content: 'SUA VEZ';
+  position: absolute;
+  top: -12px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: var(--gold);
+  color: #1a1205;
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  padding: 2px 10px;
+  border-radius: 999px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+  pointer-events: none;
+}
+
+@keyframes yourTurnPulse {
+  0%, 100% {
+    box-shadow: 0 0 0 2px rgba(250, 204, 21, 0.55), 0 0 20px rgba(250, 204, 21, 0.2);
+  }
+  50% {
+    box-shadow: 0 0 0 2px rgba(250, 204, 21, 0.9), 0 0 32px rgba(250, 204, 21, 0.4);
+  }
+}
+
 /* Center Table */
 .center-table {
   display: flex;
