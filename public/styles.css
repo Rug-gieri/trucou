@@ -828,15 +828,16 @@ select {
   text-decoration: underline;
 }
 
-.game-log {
-  font-size: 0.85rem;
-  font-weight: 500;
-  letter-spacing: -0.01em;
-  color: #d1d5db;
-  background: rgba(255, 255, 255, 0.04);
-  border: 1px solid rgba(255, 255, 255, 0.07);
-  padding: 0.35rem 1rem;
-  border-radius: 999px;
+.round-winner .card {
+  box-shadow: 0 0 0 3px var(--gold), 0 10px 24px rgba(250, 204, 21, 0.45);
+  transform: translateY(-4px) scale(1.04);
+  transition: transform 0.25s ease, box-shadow 0.25s ease;
+}
+
+.round-loser .card {
+  opacity: 0.55;
+  transform: scale(0.95);
+  transition: transform 0.25s ease, opacity 0.25s ease;
 }
 
 /* Modal */
@@ -1199,11 +1200,14 @@ select {
 }
 
 /* Themes */
-body[data-theme="dark"],
-body.dark-mode {
+body[data-theme="dark"] {
   --bg-dark: #090a0c;
   --felt-center: #14181f;
   --felt-edge: #0b0d11;
+}
+
+body[data-theme="dark"],
+body.dark-mode {
   --card-bg: #1b1f27;
   --card-border: #2f3542;
   --surface-bg: rgba(9, 10, 12, 0.94);
@@ -1447,16 +1451,7 @@ body[data-theme="azul-escuro"] .log-bar {
   animation: popInCenter 0.18s ease-out;
 }
 
-@media (max-width: 640px) {
-  .reaction-picker {
-    position: fixed;
-    left: 50%;
-    right: auto;
-    bottom: 84px;
-    transform: translateX(-50%);
-    width: min(92vw, 340px);
-  }
-}
+
 
 .victory-img {
   position: fixed;
