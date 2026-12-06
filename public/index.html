@@ -4,10 +4,12 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Trucou</title>
+  <link rel="icon" type="image/png" href="trucou_favicon.png" />
+  <link rel="apple-touch-icon" href="trucou_favicon.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=2" />
+  <link rel="stylesheet" href="styles.css?v=30" />
 </head>
 <body>
   <!-- Splash / Loading Screen -->
@@ -88,6 +90,7 @@
           <div class="menu-divider"></div>
           <button id="btn-lobby" class="btn btn-ghost">Modo / Sala</button>
           <button id="btn-rules" class="btn btn-ghost" title="Regras">Regras</button>
+          <button id="btn-menu-history" class="btn btn-ghost btn-menu-history" title="Histórico">Histórico</button>
           <button id="btn-new-game" class="btn btn-ghost">Novo Jogo</button>
           <div class="menu-divider"></div>
           <div class="menu-footer">
@@ -95,11 +98,60 @@
           </div>
         </div>
       </div>
+      <button id="btn-topbar-exit" class="btn btn-ghost btn-topbar-exit" title="Modo / Sala" aria-label="Modo ou Sair da Sala">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+      </button>
     </header>
 
     <main class="table-felt">
+      <svg class="mobile-table-svg" viewBox="0 0 420 340" preserveAspectRatio="none" aria-hidden="true">
+        <defs>
+          <linearGradient id="railWall" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#1a1f1c" />
+            <stop offset="65%" stop-color="#0b0e0c" />
+            <stop offset="100%" stop-color="#040505" />
+          </linearGradient>
+          <linearGradient id="railTop" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#313834" />
+            <stop offset="45%" stop-color="#1a1f1c" />
+            <stop offset="100%" stop-color="#0e1210" />
+          </linearGradient>
+          <radialGradient id="feltGrad" cx="50%" cy="44%" r="58%">
+            <stop offset="0%" stop-color="var(--felt-center)" />
+            <stop offset="78%" stop-color="var(--felt-edge)" />
+            <stop offset="100%" stop-color="rgba(0,0,0,0.45)" />
+          </radialGradient>
+        </defs>
+        <ellipse cx="210" cy="184" rx="202" ry="148" fill="rgba(0,0,0,0.58)" />
+        <ellipse cx="210" cy="175" rx="200" ry="146" fill="url(#railWall)" />
+        <ellipse cx="210" cy="162" rx="200" ry="146" fill="url(#railTop)" stroke="rgba(255,255,255,0.12)" stroke-width="1.2" vector-effect="non-scaling-stroke" />
+        <ellipse cx="210" cy="162" rx="184" ry="130" fill="url(#feltGrad)" stroke="rgba(0,0,0,0.55)" stroke-width="2" vector-effect="non-scaling-stroke" />
+        <ellipse cx="210" cy="162" rx="176" ry="122" fill="none" stroke="rgba(255,255,255,0.09)" stroke-width="1" vector-effect="non-scaling-stroke" />
+      </svg>
+      <div class="mobile-hud" aria-hidden="true">
+        <div class="mobile-player">
+          <div class="mobile-avatar">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-7 8-7s8 3 8 7"/></svg>
+          </div>
+          <span class="mobile-player-name">Você</span>
+        </div>
+        <div class="mobile-score-pill">
+          <span id="mobile-score-us">0</span>
+          <span class="mobile-score-x">x</span>
+          <span id="mobile-score-them">0</span>
+        </div>
+        <div class="mobile-player">
+          <div class="mobile-avatar">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-7 8-7s8 3 8 7"/></svg>
+          </div>
+          <span id="mobile-opp-name" class="mobile-player-name">Bot</span>
+        </div>
+      </div>
       <aside class="rules-sidebar" aria-label="Resumo das regras">
-        <h3>Regras Rápidas</h3>
+        <div class="rules-sidebar-header">
+          <h3>Regras Rápidas</h3>
+          <button id="btn-close-rules-sidebar" type="button" class="btn-close-reactions" aria-label="Fechar regras rápidas">✕</button>
+        </div>
         <p><strong>Ordem:</strong> 4, 5, 6, 7, Q, J, K, A, 2, 3</p>
         <p><strong>Manilhas:</strong> ♣ &gt; ♥ &gt; ♠ &gt; ♦</p>
         <p><strong>Apostas:</strong> Truco (3), 6, 9, 12</p>
@@ -111,14 +163,15 @@
           <button id="btn-close-history" type="button" class="btn-close-reactions btn-close-history" aria-label="Fechar histórico">✕</button>
         </div>
         <div id="game-log" class="game-log-list">
-          <div class="log-entry">Bem-vindo ao Trucou! Clique em uma carta para jogar.</div>
+          <div class="log-entry" data-placeholder="true">Bem-vindo ao Trucou! Clique em uma carta para jogar.</div>
         </div>
       </aside>
       <!-- Opponent Area -->
       <section class="player-area opponent-area">
-        <div class="player-tag">
+        <div id="opp-tag" class="player-tag">
           <span class="avatar" aria-hidden="true">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="10" rx="2"/><circle cx="12" cy="5" r="2"/><path d="M12 7v4"/><line x1="8" y1="16" x2="8" y2="16"/><line x1="16" y1="16" x2="16" y2="16"/></svg>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-7 8-7s8 3 8 7"/></svg>
+            <span class="avatar-status-dot" aria-hidden="true"></span>
           </span>
           <span id="opp-name">Botão (Oponente)</span>
           <span id="opp-status" class="status-pill"></span>
@@ -138,7 +191,6 @@
               <span class="slot-label">VIRA</span>
               <div id="vira-card" class="card-placeholder"></div>
             </div>
-            <div class="manilha-hint" id="manilha-hint">Manilha: -</div>
           </div>
           <button id="btn-history" type="button" class="btn btn-secondary btn-history-toggle">Histórico</button>
         </div>
@@ -160,14 +212,21 @@
       <!-- Player Area -->
       <section class="player-area user-area">
         <div id="player-hand" class="hand player-hand"></div>
-        <div class="controls-bar">
+        <div class="manilha-hint" id="manilha-hint">Manilha: -</div>
+        <div class="bottom-dock">
+          <div id="turn-indicator" class="turn-indicator is-us" aria-live="polite">
+            <span class="turn-dot" aria-hidden="true"></span>
+            <span id="turn-indicator-text">SUA VEZ DE JOGAR</span>
+          </div>
+          <div class="controls-bar">
           <div class="reaction-wrapper">
             <div id="reaction-us" class="reaction-bubble hidden"></div>
-            <button id="btn-react" class="btn btn-secondary" title="Enviar reação" aria-label="Enviar reação">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><line x1="9" y1="9" x2="9.01" y2="9"/><line x1="15" y1="9" x2="15.01" y2="9"/></svg>
+            <button id="btn-react" class="btn btn-secondary btn-react" title="Enviar reação" aria-label="Enviar reação">
+              <svg class="btn-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><line x1="9" y1="9" x2="9.01" y2="9"/><line x1="15" y1="9" x2="15.01" y2="9"/></svg>
+              <span class="btn-label btn-react-label">Reagir</span>
             </button>
             <button id="btn-quick-rules" class="btn btn-secondary btn-quick-rules" title="Regras rápidas" aria-label="Regras rápidas">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+              <svg class="btn-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
             </button>
             <div id="quick-rules-popover" class="quick-rules-popover hidden">
               <div class="reaction-picker-header">
@@ -187,17 +246,36 @@
               <div id="reaction-grid" class="reaction-grid"></div>
             </div>
           </div>
+          <div class="controls-divider" aria-hidden="true"></div>
           <div class="action-buttons" id="action-buttons">
-            <button id="btn-cover" class="btn btn-secondary" title="Jogar a próxima carta virada para baixo">
-              Esconder Carta: <strong id="cover-state">OFF</strong>
+            <button id="btn-cover" class="btn btn-secondary btn-cover" title="Jogar a próxima carta virada para baixo">
+              <svg class="btn-icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><line x1="2" y1="2" x2="22" y2="22"/></svg>
+              <span class="btn-label">Esconder Carta</span>
+              <span id="cover-state" class="cover-badge">OFF</span>
             </button>
-            <button id="btn-run-hand" class="btn btn-fold" title="Fugir desta mão antes de jogar">Fugir</button>
-            <button id="btn-truco" class="btn btn-truco">TRUCO!</button>
+            <button id="btn-run-hand" class="btn btn-fold btn-run-hand" title="Fugir desta mão antes de jogar">
+              <svg class="btn-icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+              <span class="btn-label">Fugir</span>
+            </button>
+            <button id="btn-truco" class="btn btn-truco">
+              <svg class="btn-icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+              <span class="btn-label">TRUCO!</span>
+            </button>
           </div>
           <div class="response-buttons hidden" id="response-buttons">
-            <button id="btn-accept" class="btn btn-accept">Aceitar</button>
-            <button id="btn-raise" class="btn btn-truco">Pedir 6!</button>
-            <button id="btn-fold" class="btn btn-fold">Correr</button>
+            <button id="btn-accept" class="btn btn-accept">
+              <svg class="btn-icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
+              <span class="btn-label">Aceitar</span>
+            </button>
+            <button id="btn-raise" class="btn btn-truco">
+              <svg class="btn-icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+              <span class="btn-label">Pedir 6!</span>
+            </button>
+            <button id="btn-fold" class="btn btn-fold">
+              <svg class="btn-icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+              <span class="btn-label">Correr</span>
+            </button>
+          </div>
           </div>
         </div>
       </section>
@@ -282,6 +360,6 @@
 
   <script src="/socket.io/socket.io.js"></script>
   <script src="/shared/rules.js"></script>
-  <script src="truco.js?v=2"></script>
+  <script src="truco.js?v=7"></script>
 </body>
 </html>

@@ -22,6 +22,7 @@
     playedUs: null,
     playedThem: null,
     coverNext: false,
+    selectedCardIndex: null,
     isMaoDeOnze: false,
     isMaoDeFerro: false,
     locked: false,
@@ -30,6 +31,9 @@
   // DOM Elements
   const elScoreUs = document.getElementById('score-us');
   const elScoreThem = document.getElementById('score-them');
+  const elMobileScoreUs = document.getElementById('mobile-score-us');
+  const elMobileScoreThem = document.getElementById('mobile-score-them');
+  const elMobileOppName = document.getElementById('mobile-opp-name');
   const elQuedasUs = document.getElementById('quedas-us');
   const elQuedasThem = document.getElementById('quedas-them');
   const elHandValue = document.getElementById('hand-value');
@@ -127,8 +131,15 @@
   }
   const elThemLabel = document.getElementById('them-label');
   const elOppName = document.getElementById('opp-name');
+  const elOppTag = document.getElementById('opp-tag');
+  const elOppArea = document.querySelector('.opponent-area');
+  const elUserArea = document.querySelector('.user-area');
+  const elTurnIndicator = document.getElementById('turn-indicator');
+  const elTurnIndicatorText = document.getElementById('turn-indicator-text');
   const elSlotLabelThem = document.getElementById('slot-label-them');
   const elSlotLabelUs = document.getElementById('slot-label-us');
+  const elPlayedSlotUs = elPlayedUs ? elPlayedUs.closest('.played-slot') : null;
+  const elPlayedSlotThem = elPlayedThem ? elPlayedThem.closest('.played-slot') : null;
 
   const elActionButtons = document.getElementById('action-buttons');
   const elResponseButtons = document.getElementById('response-buttons');
@@ -144,13 +155,17 @@
   const selectTheme = document.getElementById('select-theme');
   const selectCardBack = document.getElementById('select-card-back');
   const btnLobby = document.getElementById('btn-lobby');
+  const btnTopbarExit = document.getElementById('btn-topbar-exit');
   const btnMenu = document.getElementById('btn-menu');
   const elTopbarActions = document.getElementById('topbar-actions');
   const btnReact = document.getElementById('btn-react');
   const btnQuickRules = document.getElementById('btn-quick-rules');
   const elQuickRulesPopover = document.getElementById('quick-rules-popover');
   const btnCloseQuickRules = document.getElementById('btn-close-quick-rules');
+  const btnCloseRulesSidebar = document.getElementById('btn-close-rules-sidebar');
+  const elRulesSidebar = document.querySelector('.rules-sidebar');
   const btnHistory = document.getElementById('btn-history');
+  const btnMenuHistory = document.getElementById('btn-menu-history');
   const btnCloseHistory = document.getElementById('btn-close-history');
   const elLogSidebar = document.querySelector('.log-sidebar');
   const elReactionPicker = document.getElementById('reaction-picker');
@@ -183,14 +198,21 @@
 
   const socket = typeof io === 'function' ? io() : null;
 
-  function log(msg) {
-    if (!elLog) return;
+  function log(msg, type = 'info') {
+    if (!elLog || !msg) return;
+    const text = typeof msg === 'object' ? msg.text : String(msg);
+    const rawType = typeof msg === 'object' ? msg.type || type : type;
+    const safeType = /^[a-z0-9-]+$/i.test(rawType) ? rawType : 'info';
+    if (!text) return;
+
+    elLog.querySelectorAll('[data-placeholder]').forEach((el) => el.remove());
+
     const entry = document.createElement('div');
-    entry.className = 'log-entry';
-    entry.textContent = msg;
+    entry.className = `log-entry log-${safeType}`;
+    entry.textContent = text;
     elLog.prepend(entry);
     elLog.scrollTop = 0;
-    while (elLog.children.length > 20) {
+    while (elLog.children.length > 40) {
       elLog.lastChild.remove();
     }
   }
@@ -288,17 +310,42 @@
     return sharedGetCardPower(card, state.manilhaRank);
   }
 
+  function syncSelectedCardUI() {
+    const canPlay = !state.locked && state.turn === 'us' && !state.pendingBet;
+    if (!canPlay || state.selectedCardIndex === null || state.selectedCardIndex >= state.playerHand.length) {
+      state.selectedCardIndex = null;
+    }
+    Array.from(elPlayerHand.children).forEach((cardEl, idx) => {
+      cardEl.classList.toggle('selected', canPlay && state.selectedCardIndex === idx);
+    });
+    if (elTurnIndicatorText && canPlay) {
+      elTurnIndicatorText.textContent =
+        state.selectedCardIndex !== null ? 'CONFIRME A CARTA PARA JOGAR' : 'SUA VEZ DE JOGAR';
+    }
+  }
+
+  function handleCardSelectOrPlay(index, cardEl) {
+    if (state.locked || state.turn !== 'us' || state.pendingBet) return;
+    if (state.selectedCardIndex !== index) {
+      state.selectedCardIndex = index;
+      syncSelectedCardUI();
+      return;
+    }
+    state.selectedCardIndex = null;
+    if (cardEl) cardEl.classList.remove('selected');
+    handlePlayerCardClick(index, cardEl);
+  }
+
   function createCardElement(card, { playable = false, faceDown = false, index = -1 } = {}) {
     const div = document.createElement('div');
+    const isSelected = playable && state.selectedCardIndex === index;
     if (faceDown || card.hidden) {
-      div.className = 'card back';
+      div.className = `card back${playable ? ' playable' : ''}${isSelected ? ' selected' : ''}`;
       div.innerHTML = '<div class="card-back-pattern"></div>';
-      return div;
-    }
-
-    const isManilha = card.rank === state.manilhaRank;
-    div.className = `card${card.suit.red ? ' red' : ''}${isManilha ? ' manilha' : ''}${playable ? ' playable' : ''}`;
-    div.innerHTML = `
+    } else {
+      const isManilha = card.rank === state.manilhaRank;
+      div.className = `card${card.suit.red ? ' red' : ''}${isManilha ? ' manilha' : ''}${playable ? ' playable' : ''}${isSelected ? ' selected' : ''}`;
+      div.innerHTML = `
       <div class="card-corner">
         <span>${card.rank}</span>
       </div>
@@ -307,9 +354,13 @@
         <span>${card.rank}</span>
       </div>
     `;
+    }
 
     if (playable) {
-      div.addEventListener('click', () => handlePlayerCardClick(index, div));
+      div.addEventListener('click', (e) => {
+        e.stopPropagation();
+        handleCardSelectOrPlay(index, div);
+      });
     }
     return div;
   }
@@ -352,9 +403,20 @@
     });
   }
 
+  function setBtnLabel(btn, text) {
+    const label = btn.querySelector('.btn-label');
+    if (label) {
+      label.textContent = text;
+    } else {
+      btn.textContent = text;
+    }
+  }
+
   function render() {
     elScoreUs.textContent = state.scoreUs;
     elScoreThem.textContent = state.scoreThem;
+    if (elMobileScoreUs) elMobileScoreUs.textContent = state.scoreUs;
+    if (elMobileScoreThem) elMobileScoreThem.textContent = state.scoreThem;
     elQuedasUs.textContent = state.quedasUs;
     elQuedasThem.textContent = state.quedasThem;
     elHandValue.textContent = state.handValue;
@@ -380,10 +442,26 @@
       elOppHand.appendChild(createCardElement({}, { faceDown: true }));
     }
 
-    // Player Hand
+    // Player Hand & Turn Highlight
     elPlayerHand.innerHTML = '';
     const canPlay = !state.locked && state.turn === 'us' && !state.pendingBet;
+    if (!canPlay || (state.selectedCardIndex !== null && state.selectedCardIndex >= state.playerHand.length)) {
+      state.selectedCardIndex = null;
+    }
+    const isOurBetResponse = Boolean(state.pendingBet && state.pendingBet.by === 'them');
+    const isWaitingOppBet = Boolean(state.pendingBet && state.pendingBet.by === 'us');
+    const isOppTurn = !state.locked && ((state.turn === 'them' && !state.pendingBet) || isWaitingOppBet);
+    const isOurTurn = canPlay || isOurBetResponse;
+
     elPlayerHand.classList.toggle('your-turn', canPlay);
+    if (elUserArea) elUserArea.classList.toggle('active-turn', isOurTurn);
+    if (elOppArea) elOppArea.classList.toggle('active-turn', isOppTurn);
+    if (elOppTag) elOppTag.classList.toggle('active-turn', isOppTurn);
+    if (elPlayedSlotUs) elPlayedSlotUs.classList.toggle('slot-active', canPlay);
+    if (elPlayedSlotThem) {
+      elPlayedSlotThem.classList.toggle('slot-active', !state.locked && state.turn === 'them' && !state.pendingBet);
+    }
+
     state.playerHand.forEach((card, idx) => {
       elPlayerHand.appendChild(
         createCardElement(card, {
@@ -422,11 +500,39 @@
     // Status pills & opponent labels
     const isOnline = state.mode === 'online';
     const isUsMao = state.dealer === 'them';
+    const oppShortName = isOnline ? state.oppName || 'Oponente' : 'Bot';
     elThemLabel.textContent = isOnline ? (state.oppName || 'OPONENTE').toUpperCase() : 'BOT';
+    if (elMobileOppName) elMobileOppName.textContent = oppShortName;
     elOppName.textContent = isOnline ? state.oppName || 'Oponente' : 'Botão (Oponente)';
     elSlotLabelThem.textContent = (isOnline ? state.oppName || 'Oponente' : 'Oponente') + (!isUsMao ? ' (Mão)' : '');
     elSlotLabelUs.textContent = (isOnline ? state.myName || 'Você' : 'Você') + (isUsMao ? ' (Mão)' : '');
-    elOppStatus.textContent = state.turn === 'them' && !state.locked ? (isOnline ? 'Jogando...' : 'Pensando...') : '';
+
+    if (isWaitingOppBet) {
+      elOppStatus.textContent = 'Respondendo...';
+    } else if (!state.locked && state.turn === 'them' && !state.pendingBet) {
+      elOppStatus.textContent = isOnline ? 'Vez do oponente' : 'Vez do Bot';
+    } else {
+      elOppStatus.textContent = '';
+    }
+
+    if (elTurnIndicator && elTurnIndicatorText) {
+      if (isOurBetResponse) {
+        elTurnIndicator.className = 'turn-indicator is-bet';
+        elTurnIndicatorText.textContent = `SUA VEZ — RESPONDA AO ${BET_NAMES[state.pendingBet.value]}!`;
+      } else if (canPlay) {
+        elTurnIndicator.className = 'turn-indicator is-us';
+        elTurnIndicatorText.textContent =
+          state.selectedCardIndex !== null ? 'CONFIRME A CARTA PARA JOGAR' : 'SUA VEZ DE JOGAR';
+      } else if (isOppTurn) {
+        elTurnIndicator.className = 'turn-indicator is-them';
+        elTurnIndicatorText.textContent = isWaitingOppBet
+          ? `AGUARDANDO ${oppShortName.toUpperCase()}...`
+          : `VEZ DE ${oppShortName.toUpperCase()}`;
+      } else {
+        elTurnIndicator.className = 'turn-indicator is-locked';
+        elTurnIndicatorText.textContent = 'AGUARDE...';
+      }
+    }
 
     // Cover & Run Hand buttons
     btnCover.disabled = !canPlay || state.roundIndex === 0;
@@ -447,7 +553,7 @@
       if (nextIdx < BET_STEPS.length) {
         const nextVal = BET_STEPS[nextIdx];
         btnRaise.classList.remove('hidden');
-        btnRaise.textContent = `Pedir ${BET_NAMES[nextVal]} (${nextVal})!`;
+        setBtnLabel(btnRaise, `Pedir ${BET_NAMES[nextVal]} (${nextVal})!`);
       } else {
         btnRaise.classList.add('hidden');
       }
@@ -464,9 +570,9 @@
       btnTruco.disabled = !canBet;
       if (nextIdx < BET_STEPS.length) {
         const nextVal = BET_STEPS[nextIdx];
-        btnTruco.textContent = `${BET_NAMES[nextVal]}! (${nextVal})`;
+        setBtnLabel(btnTruco, `${BET_NAMES[nextVal]}! (${nextVal})`);
       } else {
-        btnTruco.textContent = 'DOZE!';
+        setBtnLabel(btnTruco, 'DOZE!');
       }
     }
   }
@@ -486,6 +592,7 @@
         state.quedasUs += 1;
         playSound('win');
         showBanner('VOCÊ VENCEU A QUEDA!', 2400);
+        log(`Fim de queda! Você venceu (${state.scoreUs}x${state.scoreThem})!`, 'match-win');
         launchConfetti(90);
         launchVictoryImages();
         showVictoryModal('us');
@@ -493,6 +600,7 @@
         state.quedasThem += 1;
         playSound('lose');
         showBanner('O BOT VENCEU A QUEDA!', 2400);
+        log(`Fim de queda! Bot venceu (${state.scoreThem}x${state.scoreUs})!`, 'match-lose');
         showVictoryModal('them');
       }
       state.locked = true;
@@ -516,20 +624,24 @@
     state.pendingBet = null;
     state.lastBettor = null;
     state.coverNext = false;
+    state.selectedCardIndex = null;
     state.locked = false;
 
     state.isMaoDeFerro = state.scoreUs === 11 && state.scoreThem === 11;
     state.isMaoDeOnze = !state.isMaoDeFerro && (state.scoreUs === 11 || state.scoreThem === 11);
     state.handValue = state.isMaoDeOnze || state.isMaoDeFerro ? 3 : 1;
 
+    const viraLabel = `${state.vira.rank}${state.vira.suit.symbol} (Manilha: ${state.manilhaRank})`;
+    const isUsMao = state.dealer === 'them';
+
     if (state.isMaoDeFerro) {
       showBanner('MÃO DE FERRO! Cartas cobertas!', 2000);
-      log('Mão de Ferro (11x11): ninguém vê as cartas!');
+      log(`Mão de Ferro (11x11)! Vira ${viraLabel} — ninguém vê as cartas.`, 'hand');
     } else if (state.isMaoDeOnze) {
       showBanner('MÃO DE 11! Vale 3 pontos!', 1800);
-      log('Mão de 11: a mão vale 3 pontos automaticamente.');
+      log(`Mão de 11! Vale 3 pts. Vira ${viraLabel}.`, 'hand');
     } else {
-      log('Nova mão distribuída. Boa sorte!');
+      log(`Nova mão — Vira ${viraLabel}. ${isUsMao ? 'Você é o mão.' : 'Bot é o mão.'}`, 'hand');
     }
 
     render();
@@ -540,6 +652,7 @@
 
   function handlePlayerCardClick(index, cardEl) {
     if (state.locked || state.turn !== 'us' || state.pendingBet) return;
+    state.selectedCardIndex = null;
     state.locked = true;
     if (cardEl && elPlayedUs) {
       const start = cardEl.getBoundingClientRect();
@@ -571,7 +684,7 @@
       state.coverNext = false;
       state.playedUs = card;
       state.locked = false;
-      log(`Você jogou ${card.hidden ? 'uma carta coberta' : `${card.rank}${card.suit.symbol}`}.`);
+      log(`Você jogou ${card.hidden ? 'uma carta coberta' : `${card.rank}${card.suit.symbol}`}.`, 'play');
       advanceTurn();
     }, 420);
   }
@@ -610,7 +723,7 @@
       state.lastBettor = 'them';
       playSound('truco');
       showBanner(`BOT PEDIU ${BET_NAMES[betVal]}!`, 1500);
-      log(`O Bot pediu ${BET_NAMES[betVal]} (${betVal} pontos). Você aceita?`);
+      log(`Bot pediu ${BET_NAMES[betVal]} (${betVal} pts)!`, 'bet');
       botMaybeReact(['hehe.jpg', 'hmmm.jpg']);
       render();
       return;
@@ -661,12 +774,12 @@
       setTimeout(() => {
         state.locked = false;
         state.playedThem = card;
-        log(`Bot jogou ${card.rank}${card.suit.symbol}.`);
+        log(`Bot jogou ${card.rank}${card.suit.symbol}.`, 'play');
         advanceTurn();
       }, 420);
     } else {
       state.playedThem = card;
-      log(`Bot jogou ${card.rank}${card.suit.symbol}.`);
+      log(`Bot jogou ${card.rank}${card.suit.symbol}.`, 'play');
       advanceTurn();
     }
   }
@@ -711,9 +824,10 @@
       state.playedUs = null;
       state.playedThem = null;
 
-      if (winner === 'us') log('Você venceu esta rodada!');
-      else if (winner === 'them') log('O Bot venceu esta rodada!');
-      else log('Rodada empatada (cangou)!');
+      const roundNum = state.roundResults.length;
+      if (winner === 'us') log(`Você venceu a ${roundNum}ª rodada!`, 'round-win');
+      else if (winner === 'them') log(`Bot venceu a ${roundNum}ª rodada!`, 'round-lose');
+      else log(`${roundNum}ª rodada empatada (cangou)!`, 'tie');
 
       const handWinner = checkHandWinner();
       if (handWinner) {
@@ -758,17 +872,18 @@
 
   function finishHand(winner) {
     state.locked = true;
+    const ptsLabel = `${state.handValue} pt${state.handValue > 1 ? 's' : ''}`;
     if (winner === 'us') {
       state.scoreUs += state.handValue;
       playSound('win');
       showBanner(`VOCÊ GANHOU +${state.handValue}!`, 1600);
-      log(`Você ganhou a mão e marcou ${state.handValue} ponto(s)!`);
+      log(`Você ganhou a mão (+${ptsLabel})!`, 'hand-win');
       botMaybeReact(['whyyyy.jpg', 'what.jpg']);
     } else {
       state.scoreThem += state.handValue;
       playSound('lose');
       showBanner(`BOT GANHOU +${state.handValue}!`, 1600);
-      log(`O Bot ganhou a mão e marcou ${state.handValue} ponto(s)!`);
+      log(`Bot ganhou a mão (+${ptsLabel})!`, 'hand-lose');
       botMaybeReact(['yaaaaaaaaaaa.jpg', 'nicemf.jpg']);
     }
     render();
@@ -789,7 +904,7 @@
     state.lastBettor = 'us';
     playSound('truco');
     showBanner(`VOCÊ PEDIU ${BET_NAMES[betVal]}!`, 1200);
-    log(`Você pediu ${BET_NAMES[betVal]}! Aguardando resposta do Bot...`);
+    log(`Você pediu ${BET_NAMES[betVal]} (${betVal} pts)!`, 'bet');
     render();
 
     clearTimeout(botBetTimer);
@@ -806,7 +921,7 @@
         state.lastBettor = 'them';
         playSound('truco');
         showBanner(`BOT PEDIU ${BET_NAMES[raiseVal]}!`, 1500);
-        log(`O Bot aceitou e pediu ${BET_NAMES[raiseVal]} (${raiseVal} pontos)!`);
+        log(`Bot aceitou e pediu ${BET_NAMES[raiseVal]} (${raiseVal} pts)!`, 'bet');
         botMaybeReact(['hehe.jpg', 'hmmm.jpg']);
         render();
         return;
@@ -816,11 +931,12 @@
         state.handValue = betVal;
         state.pendingBet = null;
         showBanner('BOT ACEITOU!', 1200);
-        log(`O Bot aceitou! A mão agora vale ${state.handValue} pontos.`);
+        log(`Bot aceitou! Mão vale ${state.handValue} pts.`, 'bet');
         render();
       } else {
         state.pendingBet = null;
         showBanner('BOT CORREU!', 1400);
+        log('Bot correu!', 'bet');
         finishHand('us');
       }
     }, 900);
@@ -834,7 +950,7 @@
     if (!state.pendingBet) return;
     state.handValue = state.pendingBet.value;
     state.pendingBet = null;
-    log(`Você aceitou! A mão agora vale ${state.handValue} pontos.`);
+    log(`Você aceitou! Mão vale ${state.handValue} pts.`, 'bet');
     render();
     if (state.turn === 'them') {
       scheduleBotTurn();
@@ -853,7 +969,9 @@
     state.handValue = state.pendingBet.value;
     state.pendingBet = { value: raiseVal, by: 'us' };
     state.lastBettor = 'us';
+    playSound('truco');
     showBanner(`VOCÊ PEDIU ${BET_NAMES[raiseVal]}!`, 1200);
+    log(`Você aceitou e pediu ${BET_NAMES[raiseVal]} (${raiseVal} pts)!`, 'bet');
     render();
 
     clearTimeout(botBetTimer);
@@ -863,11 +981,13 @@
         state.handValue = raiseVal;
         state.pendingBet = null;
         showBanner('BOT ACEITOU!', 1200);
+        log(`Bot aceitou! Mão vale ${state.handValue} pts.`, 'bet');
         render();
         if (state.turn === 'them') scheduleBotTurn();
       } else {
         state.pendingBet = null;
         showBanner('BOT CORREU!', 1400);
+        log('Bot correu!', 'bet');
         finishHand('us');
       }
     }, 900);
@@ -881,6 +1001,7 @@
     if (!state.pendingBet) return;
     state.pendingBet = null;
     showBanner('VOCÊ CORREU!', 1200);
+    log('Você correu!', 'bet');
     finishHand('them');
   });
 
@@ -899,6 +1020,7 @@
       state.handValue = 1;
     }
     showBanner('VOCÊ FUGIU!', 1200);
+    log('Você fugiu da mão!', 'bet');
     finishHand('them');
   });
 
@@ -973,6 +1095,12 @@
     elTopbarActions.classList.remove('open');
     elLobbyModal.classList.remove('hidden');
   });
+  if (btnTopbarExit) {
+    btnTopbarExit.addEventListener('click', () => {
+      elTopbarActions.classList.remove('open');
+      elLobbyModal.classList.remove('hidden');
+    });
+  }
   btnCloseLobby.addEventListener('click', () => elLobbyModal.classList.add('hidden'));
   btnRules.addEventListener('click', () => {
     elTopbarActions.classList.remove('open');
@@ -1017,13 +1145,23 @@
     reactionTimers[who] = setTimeout(() => el.classList.add('hidden'), 2500);
   }
 
+  function setReactionPickerOpen(open) {
+    elReactionPicker.classList.toggle('hidden', !open);
+    btnReact.classList.toggle('active', open);
+  }
+
+  function setQuickRulesOpen(open) {
+    elQuickRulesPopover.classList.toggle('hidden', !open);
+    btnQuickRules.classList.toggle('active', open);
+  }
+
   REACTION_FILES.forEach((file) => {
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'reaction-item';
     btn.innerHTML = `<img src="react%20trucou/${encodeURIComponent(file)}" alt="${file}" />`;
     btn.addEventListener('click', () => {
-      elReactionPicker.classList.add('hidden');
+      setReactionPickerOpen(false);
       if (state.mode === 'online' && socket) {
         socket.emit('send_reaction', { file });
       } else {
@@ -1039,42 +1177,93 @@
 
   btnReact.addEventListener('click', (e) => {
     e.stopPropagation();
-    elQuickRulesPopover.classList.add('hidden');
-    elReactionPicker.classList.toggle('hidden');
+    setQuickRulesOpen(false);
+    setReactionPickerOpen(elReactionPicker.classList.contains('hidden'));
   });
 
   btnQuickRules.addEventListener('click', (e) => {
     e.stopPropagation();
-    elReactionPicker.classList.add('hidden');
-    elQuickRulesPopover.classList.toggle('hidden');
+    setReactionPickerOpen(false);
+    if (window.innerWidth > 1024 && elRulesSidebar) {
+      elRulesSidebar.classList.remove('closed');
+      btnQuickRules.classList.remove('show-desktop');
+      setQuickRulesOpen(false);
+    } else {
+      setQuickRulesOpen(elQuickRulesPopover.classList.contains('hidden'));
+    }
   });
 
+  if (btnCloseRulesSidebar && elRulesSidebar) {
+    btnCloseRulesSidebar.addEventListener('click', (e) => {
+      e.stopPropagation();
+      elRulesSidebar.classList.add('closed');
+      btnQuickRules.classList.add('show-desktop');
+    });
+  }
+
   btnCloseQuickRules.addEventListener('click', () => {
-    elQuickRulesPopover.classList.add('hidden');
+    setQuickRulesOpen(false);
   });
 
   btnCloseReactions.addEventListener('click', () => {
-    elReactionPicker.classList.add('hidden');
+    setReactionPickerOpen(false);
   });
 
   btnHistory.addEventListener('click', (e) => {
     e.stopPropagation();
-    elLogSidebar.classList.toggle('open');
+    if (window.innerWidth <= 1024) {
+      elLogSidebar.classList.toggle('open');
+    } else {
+      elLogSidebar.classList.remove('closed');
+      btnHistory.classList.remove('show-desktop');
+    }
   });
 
-  btnCloseHistory.addEventListener('click', () => {
-    elLogSidebar.classList.remove('open');
+  if (btnMenuHistory) {
+    btnMenuHistory.addEventListener('click', (e) => {
+      e.stopPropagation();
+      elTopbarActions.classList.remove('open');
+      if (window.innerWidth <= 1024) {
+        elLogSidebar.classList.toggle('open');
+      } else {
+        elLogSidebar.classList.remove('closed');
+        btnHistory.classList.remove('show-desktop');
+      }
+    });
+  }
+
+  btnCloseHistory.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (window.innerWidth <= 1024) {
+      elLogSidebar.classList.remove('open');
+    } else {
+      elLogSidebar.classList.add('closed');
+      btnHistory.classList.add('show-desktop');
+    }
   });
 
   document.addEventListener('click', (e) => {
     if (!elReactionPicker.contains(e.target) && !btnReact.contains(e.target)) {
-      elReactionPicker.classList.add('hidden');
+      setReactionPickerOpen(false);
     }
     if (!elQuickRulesPopover.contains(e.target) && !btnQuickRules.contains(e.target)) {
-      elQuickRulesPopover.classList.add('hidden');
+      setQuickRulesOpen(false);
     }
-    if (elLogSidebar && !elLogSidebar.contains(e.target) && !btnHistory.contains(e.target)) {
+    if (
+      elLogSidebar &&
+      !elLogSidebar.contains(e.target) &&
+      !btnHistory.contains(e.target) &&
+      (!btnMenuHistory || !btnMenuHistory.contains(e.target))
+    ) {
       elLogSidebar.classList.remove('open');
+    }
+    if (
+      state.selectedCardIndex !== null &&
+      !elPlayerHand.contains(e.target) &&
+      !btnCover.contains(e.target)
+    ) {
+      state.selectedCardIndex = null;
+      syncSelectedCardUI();
     }
   });
 
@@ -1181,9 +1370,14 @@
 
     socket.on('game_state', (s) => {
       state.mode = 'online';
-      Object.assign(state, s);
-      if (s.locked === undefined) state.locked = false;
-      if (s.log) log(s.log);
+      const { log: logEntry, logs, ...nextState } = s;
+      Object.assign(state, nextState);
+      if (nextState.locked === undefined) state.locked = false;
+      if (Array.isArray(logs)) {
+        logs.forEach((entry) => log(entry));
+      } else if (logEntry) {
+        log(logEntry);
+      }
       render();
     });
 
@@ -1256,6 +1450,10 @@
       }
       if (elTopbarActions) elTopbarActions.classList.remove('open');
       if (elLogSidebar) elLogSidebar.classList.remove('open');
+      if (state.selectedCardIndex !== null) {
+        state.selectedCardIndex = null;
+        syncSelectedCardUI();
+      }
       return;
     }
 
@@ -1271,7 +1469,7 @@
     if (e.key === '1' || e.key === '2' || e.key === '3') {
       const idx = Number(e.key) - 1;
       if (state.turn === 'us' && !state.locked && !state.pendingBet && idx < state.playerHand.length) {
-        handlePlayerCardClick(idx, elPlayerHand.children[idx]);
+        handleCardSelectOrPlay(idx, elPlayerHand.children[idx]);
       }
     }
   });

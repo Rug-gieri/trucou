@@ -134,10 +134,16 @@ function leaveCurrentRoom(socket) {
   cleanupRoom(room);
 }
 
+function formatCardLabel(card) {
+  if (!card || card.hidden) return 'uma carta coberta';
+  return `${card.rank}${card.suit.symbol}`;
+}
+
 function emitState(room, extra = {}) {
   room.players.forEach((socketId, idx) => {
     if (!socketId || room.disconnected[idx]) return;
     const oppIdx = idx === 0 ? 1 : 0;
+    const resolvedExtra = typeof extra === 'function' ? extra(idx, oppIdx) : extra;
     const roundResultsForPlayer = room.roundResults.map((r) => {
       if (r === 'tie') return 'tie';
       return r === idx ? 'us' : 'them';
@@ -172,7 +178,7 @@ function emitState(room, extra = {}) {
       isMaoDeFerro: room.isMaoDeFerro,
       locked: room.locked,
       matchOver: room.matchOver,
-      ...extra,
+      ...resolvedExtra,
     });
   });
 }
@@ -199,14 +205,21 @@ function startNewHand(room) {
   room.isMaoDeOnze = !room.isMaoDeFerro && (room.scores[0] === 11 || room.scores[1] === 11);
   room.handValue = room.isMaoDeOnze || room.isMaoDeFerro ? 3 : 1;
 
-  let log = 'Nova mão distribuída!';
-  if (room.isMaoDeFerro) log = 'Mão de Ferro (11x11): ninguém vê as cartas!';
-  else if (room.isMaoDeOnze) log = 'Mão de 11: vale 3 pontos automaticamente!';
+  const viraLabel = `${room.vira.rank}${room.vira.suit.symbol} (Manilha: ${room.manilhaRank})`;
+  const maoIdx = room.dealer === 0 ? 1 : 0;
 
-  emitState(room, { log });
+  emitState(room, (idx) => {
+    let text = `Nova mão — Vira ${viraLabel}. ${idx === maoIdx ? 'Você é o mão.' : `${room.names[maoIdx]} é o mão.`}`;
+    if (room.isMaoDeFerro) {
+      text = `Mão de Ferro (11x11)! Vira ${viraLabel} — ninguém vê as cartas.`;
+    } else if (room.isMaoDeOnze) {
+      text = `Mão de 11! Vale 3 pts. Vira ${viraLabel}.`;
+    }
+    return { log: { text, type: 'hand' } };
+  });
 }
 
-function finishHand(room, winnerIdx, reason = '') {
+function finishHand(room, winnerIdx, prefixLogFn = null) {
   room.locked = true;
   room.scores[winnerIdx] += room.handValue;
 
@@ -219,11 +232,38 @@ function finishHand(room, winnerIdx, reason = '') {
     });
   });
 
+  const buildHandLogs = (idx, oppIdx) => {
+    const logs = [];
+    if (typeof prefixLogFn === 'function') {
+      const prefix = prefixLogFn(idx, oppIdx);
+      if (prefix) logs.push(prefix);
+    }
+    const ptsLabel = `${room.handValue} pt${room.handValue > 1 ? 's' : ''}`;
+    logs.push({
+      text: idx === winnerIdx
+        ? `Você ganhou a mão (+${ptsLabel})!`
+        : `${room.names[winnerIdx]} ganhou a mão (+${ptsLabel})!`,
+      type: idx === winnerIdx ? 'hand-win' : 'hand-lose',
+    });
+    return logs;
+  };
+
   if (room.scores[winnerIdx] >= 12) {
     room.quedas[winnerIdx] += 1;
     room.matchOver = true;
     room.rematchVotes = new Set();
-    emitState(room, { log: reason || `Fim de queda! ${room.names[winnerIdx]} venceu!` });
+    emitState(room, (idx) => {
+      const loserIdx = winnerIdx === 0 ? 1 : 0;
+      const logs = buildHandLogs(idx, idx === 0 ? 1 : 0);
+      const scoreText = `${room.scores[winnerIdx]}x${room.scores[loserIdx]}`;
+      logs.push({
+        text: idx === winnerIdx
+          ? `Fim de queda! Você venceu (${scoreText})!`
+          : `Fim de queda! ${room.names[winnerIdx]} venceu (${scoreText})!`,
+        type: idx === winnerIdx ? 'match-win' : 'match-lose',
+      });
+      return { logs };
+    });
 
     room.players.forEach((socketId, idx) => {
       if (!socketId || room.disconnected[idx]) return;
@@ -240,7 +280,7 @@ function finishHand(room, winnerIdx, reason = '') {
     return;
   }
 
-  emitState(room, { log: reason || `Mão encerrada (+${room.handValue} pts).` });
+  emitState(room, (idx, oppIdx) => ({ logs: buildHandLogs(idx, oppIdx) }));
 
   setTimeout(() => {
     if (rooms.has(room.code) && room.players.length === 2 && !room.matchOver) {
@@ -356,9 +396,17 @@ io.on('connection', (socket) => {
     }
     room.played[pIdx] = card;
 
+    const cardLabel = formatCardLabel(card);
+    const playLog = (idx) => ({
+      log: {
+        text: idx === pIdx ? `Você jogou ${cardLabel}.` : `${room.names[pIdx]} jogou ${cardLabel}.`,
+        type: 'play',
+      },
+    });
+
     if (room.played[0] && room.played[1]) {
       room.locked = true;
-      emitState(room);
+      emitState(room, playLog);
       setTimeout(() => {
         if (!rooms.has(room.code)) return;
         const p0 = getCardPower(room.played[0], room.manilhaRank);
@@ -370,20 +418,33 @@ io.on('connection', (socket) => {
         room.roundResults.push(winner);
         room.played = [null, null];
 
+        const roundNum = room.roundResults.length;
+        const roundLogFn = (idx) => {
+          if (winner === 'tie') {
+            return { text: `${roundNum}ª rodada empatada (cangou)!`, type: 'tie' };
+          }
+          return {
+            text: winner === idx
+              ? `Você venceu a ${roundNum}ª rodada!`
+              : `${room.names[winner]} venceu a ${roundNum}ª rodada!`,
+            type: winner === idx ? 'round-win' : 'round-lose',
+          };
+        };
+
         const handWinner = checkHandWinner(room.roundResults, room.dealer);
         if (handWinner !== null) {
-          finishHand(room, handWinner);
+          finishHand(room, handWinner, roundLogFn);
           return;
         }
 
         room.roundIndex += 1;
         room.turn = winner !== 'tie' ? winner : room.dealer === 0 ? 1 : 0;
         room.locked = false;
-        emitState(room, { log: winner === 'tie' ? 'Rodada empatada!' : 'Próxima rodada!' });
+        emitState(room, (idx) => ({ log: roundLogFn(idx) }));
       }, 900);
     } else {
       room.turn = pIdx === 0 ? 1 : 0;
-      emitState(room);
+      emitState(room, playLog);
     }
   });
 
@@ -401,7 +462,14 @@ io.on('connection', (socket) => {
     room.pendingBet = { value: betVal, by: pIdx };
     room.lastBettor = pIdx;
     io.to(room.code).emit('banner', { text: `${BET_NAMES[betVal]}!`, duration: 1300 });
-    emitState(room, { log: `Pedido de ${BET_NAMES[betVal]} (${betVal} pts)!` });
+    emitState(room, (idx) => ({
+      log: {
+        text: idx === pIdx
+          ? `Você pediu ${BET_NAMES[betVal]} (${betVal} pts)!`
+          : `${room.names[pIdx]} pediu ${BET_NAMES[betVal]} (${betVal} pts)!`,
+        type: 'bet',
+      },
+    }));
   });
 
   socket.on('respond_truco', (payload) => {
@@ -418,7 +486,14 @@ io.on('connection', (socket) => {
       room.handValue = room.pendingBet.value;
       room.pendingBet = null;
       io.to(room.code).emit('banner', { text: 'ACEITO!', duration: 1100 });
-      emitState(room, { log: `Truco aceito! Mão vale ${room.handValue} pts.` });
+      emitState(room, (idx) => ({
+        log: {
+          text: idx === pIdx
+            ? `Você aceitou! Mão vale ${room.handValue} pts.`
+            : `${room.names[pIdx]} aceitou! Mão vale ${room.handValue} pts.`,
+          type: 'bet',
+        },
+      }));
     } else if (action === 'raise') {
       const nextIdx = BET_STEPS.indexOf(room.pendingBet.value) + 1;
       if (nextIdx >= BET_STEPS.length) return;
@@ -427,11 +502,21 @@ io.on('connection', (socket) => {
       room.pendingBet = { value: raiseVal, by: pIdx };
       room.lastBettor = pIdx;
       io.to(room.code).emit('banner', { text: `${BET_NAMES[raiseVal]}!`, duration: 1300 });
-      emitState(room, { log: `Aumentou para ${BET_NAMES[raiseVal]} (${raiseVal} pts)!` });
+      emitState(room, (idx) => ({
+        log: {
+          text: idx === pIdx
+            ? `Você aceitou e pediu ${BET_NAMES[raiseVal]} (${raiseVal} pts)!`
+            : `${room.names[pIdx]} aceitou e pediu ${BET_NAMES[raiseVal]} (${raiseVal} pts)!`,
+          type: 'bet',
+        },
+      }));
     } else if (action === 'fold') {
       const winnerIdx = room.pendingBet.by;
       room.pendingBet = null;
-      finishHand(room, winnerIdx, 'Oponente correu!');
+      finishHand(room, winnerIdx, (idx) => ({
+        text: idx === pIdx ? 'Você correu!' : `${room.names[pIdx]} correu!`,
+        type: 'bet',
+      }));
     }
   });
 
@@ -448,7 +533,10 @@ io.on('connection', (socket) => {
       return;
     }
     const oppIdx = pIdx === 0 ? 1 : 0;
-    finishHand(room, oppIdx, `${room.names[pIdx]} fugiu da mão!`);
+    finishHand(room, oppIdx, (idx) => ({
+      text: idx === pIdx ? 'Você fugiu da mão!' : `${room.names[pIdx]} fugiu da mão!`,
+      type: 'bet',
+    }));
   });
 
   socket.on('rematch', () => {
