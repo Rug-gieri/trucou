@@ -2154,6 +2154,10 @@ body[data-theme="azul-escuro"] .log-bar {
 }
 
 @media (max-width: 640px) {
+  .opponent-area {
+    z-index: 4;
+  }
+
   .reaction-wrapper {
     position: static;
   }
@@ -2192,11 +2196,12 @@ body[data-theme="azul-escuro"] .log-bar {
   }
 
   #reaction-them {
-    width: 112px;
-    height: 112px;
-    top: calc(100% + 8px);
+    width: 84px;
+    height: 84px;
+    top: -8px;
     left: 50%;
     transform: translateX(-50%);
+    z-index: 40;
   }
 
   #reaction-us {
