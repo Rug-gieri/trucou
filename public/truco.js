@@ -33,6 +33,10 @@
   const elScoreThem = document.getElementById('score-them');
   const elMobileScoreUs = document.getElementById('mobile-score-us');
   const elMobileScoreThem = document.getElementById('mobile-score-them');
+  const elMobileQuedasUs = document.getElementById('mobile-quedas-us');
+  const elMobileQuedasThem = document.getElementById('mobile-quedas-them');
+  const elMobileHandValue = document.getElementById('mobile-hand-value');
+  const elMobileRoundDots = document.querySelectorAll('#mobile-round-dots .dot');
   const elMobileOppName = document.getElementById('mobile-opp-name');
   const elQuedasUs = document.getElementById('quedas-us');
   const elQuedasThem = document.getElementById('quedas-them');
@@ -417,11 +421,20 @@
     elScoreThem.textContent = state.scoreThem;
     if (elMobileScoreUs) elMobileScoreUs.textContent = state.scoreUs;
     if (elMobileScoreThem) elMobileScoreThem.textContent = state.scoreThem;
+    if (elMobileQuedasUs) elMobileQuedasUs.textContent = state.quedasUs;
+    if (elMobileQuedasThem) elMobileQuedasThem.textContent = state.quedasThem;
+    if (elMobileHandValue) elMobileHandValue.textContent = state.handValue;
     elQuedasUs.textContent = state.quedasUs;
     elQuedasThem.textContent = state.quedasThem;
     elHandValue.textContent = state.handValue;
 
     elRoundDots.forEach((dot, idx) => {
+      dot.className = 'dot';
+      if (state.roundResults[idx]) {
+        dot.classList.add(state.roundResults[idx]);
+      }
+    });
+    elMobileRoundDots.forEach((dot, idx) => {
       dot.className = 'dot';
       if (state.roundResults[idx]) {
         dot.classList.add(state.roundResults[idx]);
@@ -1322,7 +1335,17 @@
       elLobbyWaiting.classList.remove('hidden');
     });
 
+    let opponentReconnectInterval = null;
+    function clearOpponentReconnectCountdown() {
+      if (opponentReconnectInterval) {
+        clearInterval(opponentReconnectInterval);
+        opponentReconnectInterval = null;
+      }
+    }
+
     socket.on('room_error', ({ message }) => {
+      sessionStorage.removeItem('truco-session-id');
+      sessionStorage.removeItem('truco-room-code');
       elLobbyError.textContent = message;
       elLobbyError.classList.remove('hidden');
     });
@@ -1353,12 +1376,43 @@
       }
     });
 
-    socket.on('opponent_reconnecting', () => {
-      showBanner('Oponente reconectando...', 2500);
-      log('Oponente perdeu a conexão. Aguardando reconexão...');
+    socket.on('disconnect', (reason) => {
+      if (state.mode === 'online' && reason !== 'io client disconnect') {
+        showBanner('Conexão perdida. Reconectando...', 5000);
+        log('Conexão com o servidor perdida. Tentando reconectar...');
+      }
+    });
+
+    socket.io.on('reconnect_attempt', (attempt) => {
+      if (state.mode === 'online') {
+        showBanner(`Reconectando... (tentativa ${attempt})`, 3000);
+      }
+    });
+
+    socket.io.on('reconnect_failed', () => {
+      if (state.mode === 'online') {
+        showBanner('Falha ao reconectar. Recarregue a página.', 6000);
+        log('Não foi possível reconectar ao servidor.');
+      }
+    });
+
+    socket.on('opponent_reconnecting', ({ graceMs } = {}) => {
+      clearOpponentReconnectCountdown();
+      let remainingSec = Math.ceil((graceMs || 45000) / 1000);
+      showBanner(`Oponente reconectando... (${remainingSec}s)`, 2500);
+      log(`Oponente perdeu a conexão. Aguardando reconexão (${remainingSec}s)...`);
+      opponentReconnectInterval = setInterval(() => {
+        remainingSec -= 1;
+        if (remainingSec <= 0) {
+          clearOpponentReconnectCountdown();
+          return;
+        }
+        showBanner(`Oponente reconectando... (${remainingSec}s)`, 1200);
+      }, 1000);
     });
 
     socket.on('opponent_reconnected', () => {
+      clearOpponentReconnectCountdown();
       showBanner('Oponente reconectou!', 1400);
       log('Oponente reconectou à partida.');
     });
@@ -1401,6 +1455,7 @@
     });
 
     socket.on('opponent_left', () => {
+      clearOpponentReconnectCountdown();
       sessionStorage.removeItem('truco-session-id');
       sessionStorage.removeItem('truco-room-code');
       showBanner('Oponente saiu da sala.', 3000);

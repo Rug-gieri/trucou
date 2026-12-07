@@ -14,7 +14,13 @@ const {
 
 const app = express();
 const server = http.createServer(app);
-const io = new Server(server);
+const io = new Server(server, {
+  pingInterval: 10000,
+  pingTimeout: 10000,
+  connectionStateRecovery: {
+    maxDisconnectionDuration: 60000,
+  },
+});
 
 app.use(express.static(path.join(__dirname, 'public')));
 app.use('/shared', express.static(path.join(__dirname, 'shared')));
@@ -47,7 +53,7 @@ const REACTION_FILES = new Set([
   'yeiy.jpg',
 ]);
 
-const RECONNECT_GRACE_MS = 20000;
+const RECONNECT_GRACE_MS = 45000;
 const RATE_LIMIT_WINDOW_MS = 2000;
 const RATE_LIMIT_MAX_EVENTS = 25;
 
@@ -588,11 +594,7 @@ io.on('connection', (socket) => {
     }
 
     room.disconnected[pIdx] = true;
-    socket.to(code).emit('opponent_reconnecting');
-
-    if (socket.data.roomCode && socket.data.roomCode !== cleanCode) {
-      leaveCurrentRoom(socket);
-    }
+    socket.to(code).emit('opponent_reconnecting', { graceMs: RECONNECT_GRACE_MS });
 
     clearDisconnectTimer(room, pIdx);
     room.disconnectTimers[pIdx] = setTimeout(() => {

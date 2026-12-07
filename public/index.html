@@ -146,17 +146,29 @@
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-7 8-7s8 3 8 7"/></svg>
           </div>
           <span class="mobile-player-name">Você</span>
+          <span class="mobile-quedas">Quedas: <strong id="mobile-quedas-us">0</strong></span>
         </div>
-        <div class="mobile-score-pill">
-          <span id="mobile-score-us">0</span>
-          <span class="mobile-score-x">x</span>
-          <span id="mobile-score-them">0</span>
+        <div class="mobile-center-info">
+          <div class="mobile-score-pill">
+            <span id="mobile-score-us">0</span>
+            <span class="mobile-score-x">x</span>
+            <span id="mobile-score-them">0</span>
+          </div>
+          <div class="mobile-round-info">
+            <span class="mobile-hand-value">Valendo <strong id="mobile-hand-value">1</strong></span>
+            <div class="round-dots mobile-round-dots" id="mobile-round-dots">
+              <span class="dot" data-round="0"></span>
+              <span class="dot" data-round="1"></span>
+              <span class="dot" data-round="2"></span>
+            </div>
+          </div>
         </div>
         <div class="mobile-player">
           <div class="mobile-avatar">
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-7 8-7s8 3 8 7"/></svg>
           </div>
           <span id="mobile-opp-name" class="mobile-player-name">Bot</span>
+          <span class="mobile-quedas">Quedas: <strong id="mobile-quedas-them">0</strong></span>
         </div>
       </div>
       <aside class="rules-sidebar" aria-label="Resumo das regras">
