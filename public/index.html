@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=32" />
+  <link rel="stylesheet" href="styles.css?v=33" />
   <script>
     (function () {
       function setAppHeight() {
@@ -100,7 +100,7 @@
             </select>
           </div>
           <div class="menu-divider"></div>
-          <button id="btn-lobby" class="btn btn-ghost">Modo / Sala</button>
+          <button id="btn-lobby" class="btn btn-ghost">Início / Modo</button>
           <button id="btn-rules" class="btn btn-ghost" title="Regras">Regras</button>
           <button id="btn-menu-history" class="btn btn-ghost btn-menu-history" title="Histórico">Histórico</button>
           <button id="btn-new-game" class="btn btn-ghost">Novo Jogo</button>
@@ -110,7 +110,7 @@
           </div>
         </div>
       </div>
-      <button id="btn-topbar-exit" class="btn btn-ghost btn-topbar-exit" title="Modo / Sala" aria-label="Modo ou Sair da Sala">
+      <button id="btn-topbar-exit" class="btn btn-ghost btn-topbar-exit" title="Início / Sair da partida" aria-label="Voltar ao início ou sair da partida">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
       </button>
     </header>
@@ -326,7 +326,10 @@
           <span id="victory-loser-label" class="victory-sub">Ficou no pato!</span>
         </div>
       </div>
-      <button id="btn-play-again" class="btn btn-truco btn-full">Jogar Novamente</button>
+      <div class="victory-actions">
+        <button id="btn-play-again" class="btn btn-truco btn-full">Jogar Novamente</button>
+        <button id="btn-victory-home" class="btn btn-secondary btn-full">Voltar ao Início</button>
+      </div>
     </div>
   </div>
 
@@ -350,40 +353,64 @@
     </div>
   </div>
 
-  <!-- Lobby / Mode Modal -->
-  <div id="lobby-modal" class="modal">
-    <div class="modal-content lobby-content">
-      <div class="modal-header">
-        <img src="logo_trucou.png?v=3" alt="Trucou" class="modal-logo" />
-        <button id="btn-close-lobby" class="btn btn-ghost">✕</button>
+  <!-- Home / Start Screen -->
+  <div id="home-screen" class="home-screen">
+    <div class="home-panel">
+      <div class="home-hero">
+        <img src="logo_trucou.png?v=3" alt="Trucou" class="home-logo" />
+        <p class="home-tagline">Truco Paulista 1v1 — escolha como jogar</p>
       </div>
-      <div class="modal-body">
-        <p id="lobby-invite-banner" class="lobby-invite-banner hidden"></p>
-        <span id="lobby-step-2" class="lobby-field-label">Escolha como jogar</span>
-        <button id="btn-play-bot" class="btn btn-truco btn-full">Jogar contra Bot (Offline)</button>
-        <div id="lobby-divider" class="divider">ou</div>
-        <button id="btn-create-room" class="btn btn-accept btn-full">Criar Sala Online 1v1</button>
-        <label for="input-player-name" class="lobby-field-label">Seu nome (Online)</label>
-        <input id="input-player-name" class="lobby-name-input" type="text" placeholder="Digite seu nome (ex: Rafael)" maxlength="18" />
-        <div class="join-row">
-          <input id="input-room-code" type="text" placeholder="Código da sala (ex: A1B2C3)" maxlength="8" />
-          <button id="btn-join-room" class="btn btn-secondary">Entrar na Sala</button>
-        </div>
-        <div id="lobby-waiting" class="lobby-waiting hidden">
-          <p>Sala criada! Envie o link abaixo para seu amigo:</p>
-          <div class="invite-box">
-            <input id="invite-link" type="text" readonly />
-            <button id="btn-copy-invite" class="btn btn-truco">Copiar</button>
+      <p id="lobby-invite-banner" class="lobby-invite-banner hidden"></p>
+      <div class="home-mode-grid">
+        <button id="btn-play-bot" type="button" class="home-mode-card home-mode-bot">
+          <span class="home-mode-icon" aria-hidden="true">
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="8" width="16" height="12" rx="3"/><path d="M12 8V4"/><circle cx="12" cy="3" r="1"/><line x1="9" y1="13" x2="9.01" y2="13"/><line x1="15" y1="13" x2="15.01" y2="13"/><path d="M9 17h6"/></svg>
+          </span>
+          <span class="home-mode-text">
+            <span class="home-mode-title">Jogar contra Bot</span>
+            <span class="home-mode-desc">Partida offline rápida, sem precisar de internet</span>
+          </span>
+        </button>
+        <div class="home-online-card">
+          <div class="home-online-header">
+            <span class="home-mode-icon" aria-hidden="true">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.5 2.9-6 6.5-6s6.5 2.5 6.5 6"/><circle cx="17" cy="9" r="3"/><path d="M17 14c2.7 0 4.5 1.8 4.5 4.5"/></svg>
+            </span>
+            <div>
+              <span class="home-mode-title">Jogar Online 1v1</span>
+              <span class="home-mode-desc">Crie uma sala ou entre com um código</span>
+            </div>
           </div>
-          <p class="waiting-text">Aguardando oponente entrar...</p>
+          <label for="input-player-name" class="lobby-field-label">Seu nome</label>
+          <input id="input-player-name" class="lobby-name-input" type="text" placeholder="Digite seu nome (ex: Rafael)" maxlength="18" autocomplete="nickname" />
+          <label for="input-room-code" class="lobby-field-label">Entrar em uma sala</label>
+          <div class="join-row">
+            <input id="input-room-code" type="text" placeholder="Código (ex: A1B2C3)" maxlength="8" autocomplete="off" />
+            <button id="btn-join-room" type="button" class="btn btn-secondary">Entrar</button>
+          </div>
+          <div class="home-divider"><span>ou</span></div>
+          <button id="btn-create-room" type="button" class="btn btn-accept btn-full">Criar Sala Online 1v1</button>
         </div>
-        <p id="lobby-error" class="lobby-error hidden"></p>
+      </div>
+      <div id="lobby-waiting" class="lobby-waiting hidden">
+        <p>Sala criada! Envie o link abaixo para seu amigo:</p>
+        <div class="invite-box">
+          <input id="invite-link" type="text" readonly />
+          <button id="btn-copy-invite" class="btn btn-truco">Copiar</button>
+        </div>
+        <p class="waiting-text">Aguardando oponente entrar...</p>
+        <button id="btn-cancel-waiting" type="button" class="btn btn-ghost btn-full">Cancelar sala</button>
+      </div>
+      <p id="lobby-error" class="lobby-error hidden"></p>
+      <div class="home-footer">
+        <button id="btn-home-rules" type="button" class="btn btn-ghost">Regras</button>
+        <span class="home-footer-copy">© 2026 Trucou</span>
       </div>
     </div>
   </div>
 
   <script src="/socket.io/socket.io.js"></script>
   <script src="/shared/rules.js"></script>
-  <script src="truco.js?v=7"></script>
+  <script src="truco.js?v=8"></script>
 </body>
 </html>

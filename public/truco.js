@@ -122,6 +122,15 @@
   let roundResolveTimer = null;
   let newHandTimer = null;
   let botBetTimer = null;
+  let homeOpen = false;
+  let opponentReconnectInterval = null;
+
+  function clearOpponentReconnectCountdown() {
+    if (opponentReconnectInterval) {
+      clearInterval(opponentReconnectInterval);
+      opponentReconnectInterval = null;
+    }
+  }
 
   function clearPendingTimers() {
     clearTimeout(botTurnTimer);
@@ -185,16 +194,17 @@
   const elVictoryLoserLabel = document.getElementById('victory-loser-label');
   const btnPlayAgain = document.getElementById('btn-play-again');
 
-  // Lobby DOM
-  const elLobbyModal = document.getElementById('lobby-modal');
-  const btnCloseLobby = document.getElementById('btn-close-lobby');
+  // Home / Lobby DOM
+  const elHomeScreen = document.getElementById('home-screen');
   const btnPlayBot = document.getElementById('btn-play-bot');
   const btnCreateRoom = document.getElementById('btn-create-room');
   const btnJoinRoom = document.getElementById('btn-join-room');
+  const btnCancelWaiting = document.getElementById('btn-cancel-waiting');
+  const btnHomeRules = document.getElementById('btn-home-rules');
+  const btnVictoryHome = document.getElementById('btn-victory-home');
   const inputRoomCode = document.getElementById('input-room-code');
   const inputPlayerName = document.getElementById('input-player-name');
   const elLobbyInviteBanner = document.getElementById('lobby-invite-banner');
-  const elLobbyDivider = document.getElementById('lobby-divider');
   const elLobbyWaiting = document.getElementById('lobby-waiting');
   const inputInviteLink = document.getElementById('invite-link');
   const btnCopyInvite = document.getElementById('btn-copy-invite');
@@ -292,6 +302,38 @@
     elVictoryModal.classList.remove('hidden');
   }
 
+  function closeHome() {
+    homeOpen = false;
+    if (elHomeScreen) elHomeScreen.classList.add('hidden');
+    elLobbyWaiting.classList.add('hidden');
+    elLobbyError.classList.add('hidden');
+  }
+
+  function openHome() {
+    clearPendingTimers();
+    clearOpponentReconnectCountdown();
+    if (socket) socket.emit('leave_room');
+    sessionStorage.removeItem('truco-session-id');
+    sessionStorage.removeItem('truco-room-code');
+    state.mode = 'bot';
+    state.locked = true;
+    clearTimeout(reactionTimers.us);
+    clearTimeout(reactionTimers.them);
+    elReactionUs.classList.add('hidden');
+    elReactionThem.classList.add('hidden');
+    setReactionPickerOpen(false);
+    setQuickRulesOpen(false);
+    elTopbarActions.classList.remove('open');
+    if (elLogSidebar) elLogSidebar.classList.remove('open');
+    elVictoryModal.classList.add('hidden');
+    elLobbyWaiting.classList.add('hidden');
+    elLobbyError.classList.add('hidden');
+    elLobbyInviteBanner.classList.add('hidden');
+    inputRoomCode.value = '';
+    if (elHomeScreen) elHomeScreen.classList.remove('hidden');
+    homeOpen = true;
+  }
+
   btnPlayAgain.addEventListener('click', () => {
     elVictoryModal.classList.add('hidden');
     if (state.mode === 'online' && socket) {
@@ -300,6 +342,12 @@
       startNewMatch();
     }
   });
+
+  if (btnVictoryHome) {
+    btnVictoryHome.addEventListener('click', () => {
+      openHome();
+    });
+  }
   let bannerTimer = null;
   function showBanner(text, duration = 1400) {
     elBanner.textContent = text;
@@ -1045,7 +1093,7 @@
   btnNewGame.addEventListener('click', () => {
     elTopbarActions.classList.remove('open');
     if (state.mode === 'online') {
-      elLobbyModal.classList.remove('hidden');
+      openHome();
       return;
     }
     startNewMatch();
@@ -1106,15 +1154,19 @@
 
   btnLobby.addEventListener('click', () => {
     elTopbarActions.classList.remove('open');
-    elLobbyModal.classList.remove('hidden');
+    openHome();
   });
   if (btnTopbarExit) {
     btnTopbarExit.addEventListener('click', () => {
       elTopbarActions.classList.remove('open');
-      elLobbyModal.classList.remove('hidden');
+      openHome();
     });
   }
-  btnCloseLobby.addEventListener('click', () => elLobbyModal.classList.add('hidden'));
+  if (btnHomeRules) {
+    btnHomeRules.addEventListener('click', () => {
+      elRulesModal.classList.remove('hidden');
+    });
+  }
   btnRules.addEventListener('click', () => {
     elTopbarActions.classList.remove('open');
     elRulesModal.classList.remove('hidden');
@@ -1282,11 +1334,11 @@
 
   // Lobby & Socket.io Events
   btnPlayBot.addEventListener('click', () => {
-    if (state.mode === 'online' && socket) {
-      socket.emit('leave_room');
-    }
+    if (socket) socket.emit('leave_room');
+    sessionStorage.removeItem('truco-session-id');
+    sessionStorage.removeItem('truco-room-code');
     state.mode = 'bot';
-    elLobbyModal.classList.add('hidden');
+    closeHome();
     startNewMatch();
   });
 
@@ -1302,6 +1354,7 @@
 
     btnCreateRoom.addEventListener('click', () => {
       elLobbyError.classList.add('hidden');
+      elLobbyWaiting.classList.add('hidden');
       socket.emit('create_room', { name: getPlayerName() });
     });
 
@@ -1311,6 +1364,24 @@
       if (!code) return;
       socket.emit('join_room', { code, name: getPlayerName() });
     });
+
+    inputRoomCode.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') btnJoinRoom.click();
+    });
+    inputPlayerName.addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter') return;
+      if (inputRoomCode.value.trim()) btnJoinRoom.click();
+      else btnCreateRoom.click();
+    });
+
+    if (btnCancelWaiting) {
+      btnCancelWaiting.addEventListener('click', () => {
+        socket.emit('leave_room');
+        sessionStorage.removeItem('truco-session-id');
+        sessionStorage.removeItem('truco-room-code');
+        elLobbyWaiting.classList.add('hidden');
+      });
+    }
 
     btnCopyInvite.addEventListener('click', async () => {
       const url = inputInviteLink.value;
@@ -1332,20 +1403,14 @@
       sessionStorage.setItem('truco-room-code', code);
       const url = `${window.location.origin}?sala=${code}`;
       inputInviteLink.value = url;
+      elLobbyError.classList.add('hidden');
       elLobbyWaiting.classList.remove('hidden');
     });
-
-    let opponentReconnectInterval = null;
-    function clearOpponentReconnectCountdown() {
-      if (opponentReconnectInterval) {
-        clearInterval(opponentReconnectInterval);
-        opponentReconnectInterval = null;
-      }
-    }
 
     socket.on('room_error', ({ message }) => {
       sessionStorage.removeItem('truco-session-id');
       sessionStorage.removeItem('truco-room-code');
+      elLobbyWaiting.classList.add('hidden');
       elLobbyError.textContent = message;
       elLobbyError.classList.remove('hidden');
     });
@@ -1355,8 +1420,7 @@
       if (code) sessionStorage.setItem('truco-room-code', code);
       state.mode = 'online';
       if (elLog) elLog.innerHTML = '';
-      elLobbyWaiting.classList.add('hidden');
-      elLobbyModal.classList.add('hidden');
+      closeHome();
       showBanner('OPONENTE CONECTADO!', 1400);
     });
 
@@ -1364,7 +1428,7 @@
       if (sessionId) sessionStorage.setItem('truco-session-id', sessionId);
       if (code) sessionStorage.setItem('truco-room-code', code);
       state.mode = 'online';
-      elLobbyModal.classList.add('hidden');
+      closeHome();
       showBanner('RECONECTADO À SALA!', 1400);
     });
 
@@ -1423,6 +1487,7 @@
     });
 
     socket.on('game_state', (s) => {
+      if (homeOpen) return;
       state.mode = 'online';
       const { log: logEntry, logs, ...nextState } = s;
       Object.assign(state, nextState);
@@ -1436,10 +1501,12 @@
     });
 
     socket.on('banner', ({ text, duration }) => {
+      if (homeOpen) return;
       showBanner(text, duration);
     });
 
     socket.on('match_over', ({ winner }) => {
+      if (homeOpen) return;
       if (winner === 'us') {
         playSound('win');
         launchConfetti(90);
@@ -1451,6 +1518,7 @@
     });
 
     socket.on('reaction', ({ from, file }) => {
+      if (homeOpen) return;
       showReaction(from, file);
     });
 
@@ -1458,24 +1526,17 @@
       clearOpponentReconnectCountdown();
       sessionStorage.removeItem('truco-session-id');
       sessionStorage.removeItem('truco-room-code');
+      if (homeOpen) return;
       showBanner('Oponente saiu da sala.', 3000);
-      log('O oponente desconectou. Abra "Modo / Sala" para criar outra partida.');
+      log('O oponente desconectou. Abra "Início / Modo" para criar outra partida.');
     });
 
     const params = new URLSearchParams(window.location.search);
     const salaParam = params.get('sala');
     if (salaParam) {
-      inputRoomCode.value = salaParam;
+      inputRoomCode.value = salaParam.toUpperCase();
       elLobbyInviteBanner.textContent = `Você foi convidado para a sala ${salaParam.toUpperCase()}`;
       elLobbyInviteBanner.classList.remove('hidden');
-      btnPlayBot.classList.add('hidden');
-      elLobbyDivider.classList.add('hidden');
-      btnCreateRoom.classList.add('hidden');
-      const step2 = document.getElementById('lobby-step-2');
-      if (step2) step2.classList.add('hidden');
-      btnJoinRoom.classList.remove('btn-secondary');
-      btnJoinRoom.classList.add('btn-accept');
-      elLobbyModal.classList.remove('hidden');
       inputPlayerName.focus();
     }
   } else {
@@ -1500,8 +1561,6 @@
     if (e.key === 'Escape') {
       if (elRulesModal && !elRulesModal.classList.contains('hidden')) {
         elRulesModal.classList.add('hidden');
-      } else if (elLobbyModal && !elLobbyModal.classList.contains('hidden')) {
-        elLobbyModal.classList.add('hidden');
       }
       if (elTopbarActions) elTopbarActions.classList.remove('open');
       if (elLogSidebar) elLogSidebar.classList.remove('open');
@@ -1516,8 +1575,8 @@
       return;
     }
     const modalOpen =
+      homeOpen ||
       (elRulesModal && !elRulesModal.classList.contains('hidden')) ||
-      (elLobbyModal && !elLobbyModal.classList.contains('hidden')) ||
       (elVictoryModal && !elVictoryModal.classList.contains('hidden'));
     if (modalOpen) return;
 
@@ -1529,7 +1588,6 @@
     }
   });
 
-  if (!hasSalaParam) {
-    startNewMatch();
-  }
+  homeOpen = true;
+  state.locked = true;
 })();
